@@ -53,7 +53,7 @@ public class Aggregate
 
         try
         {
-            bot1 = new BotClient(new BotConfig(plugin));
+            bot1 = new BotClient(plugin, new BotConfig(plugin));
         }
         catch (IOException ex)
         {
@@ -66,8 +66,9 @@ public class Aggregate
             return;
         }
 
-        this.bukkitNativeListener = new BukkitNative(plugin);
-        this.serverListener = new ServerListener(plugin);
+        this.bot = bot1;
+        this.bukkitNativeListener = new BukkitNative(plugin, bot1);
+        this.serverListener = new ServerListener(plugin, bot1);
 
         Bukkit.getServer()
               .getPluginManager()
@@ -80,7 +81,6 @@ public class Aggregate
                                                      th.getCause(),
                                                      th.getMessage())))
             .subscribe();
-        this.bot = bot1;
     }
 
     public static FNS4J getLogger()

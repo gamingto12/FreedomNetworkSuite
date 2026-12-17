@@ -24,7 +24,7 @@
 package fns.cladis.command;
 
 import fns.cladis.Cladis;
-import fns.cladis.NMLink;
+import fns.cladis.LuckPermsLink;
 import fns.patchwork.base.Shortcuts;
 import fns.patchwork.command.Commander;
 import fns.patchwork.command.annotation.Base;
@@ -32,9 +32,12 @@ import fns.patchwork.command.annotation.Completion;
 import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
-import java.util.Map;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
-import nl.chimpgamer.networkmanager.api.models.permissions.Group;
+import java.util.stream.IntStream;
+import net.luckperms.api.model.group.Group;
+import net.luckperms.api.model.user.User;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -77,163 +80,149 @@ public class ModStaffCommand extends Commander
     @Base
     public void base(final CommandSender sender)
     {
-        final NMLink nmLink = Shortcuts.provideModule(Cladis.class).getNMLink();
-        final StringBuilder stringBuilder = new StringBuilder();
-        nmLink.getCacheManager()
-              .getCachedPlayers()
-              .getPlayers()
-              .forEach((u, p) ->
-                       {
-                           if (nmLink.isAdmin(u) || nmLink.isSenior(u))
-                           {
-                               stringBuilder.append(nmLink.getPermissionsPlayer(u)
-                                                          .getPrimaryGroup()
-                                                          .getPrefixes()
-                                                          .values()
-                                                          .stream()
-                                                          .findFirst()
-                                                          .orElseGet(() -> "[Admin]"))
-                                            .append(" ")
-                                            .append(p.getName()).append(", ");
-                           }
-                       });
+        final LuckPermsLink luckPerms = getLuckPermsLink();
+        final List<String> staff = getPlugin().getServer().getOnlinePlayers()
+                                              .stream()
+                                              .filter(player -> luckPerms.isAdmin(player.getUniqueId()))
+                                              .map(player -> luckPerms.getPrimaryGroup(player.getUniqueId())
+                                                                      .map(Group::getName)
+                                                                      .map(name -> "[" + name + "] " + player.getName())
+                                                                      .orElse(player.getName()))
+                                              .toList();
 
-        sender.sendPlainMessage(stringBuilder.toString());
+        sender.sendPlainMessage(staff.isEmpty() ? "No staff are online." : String.join(", ", staff));
     }
 
-    @Subcommand(permission = "cladis.modstaff.info", args = {String.class, Player.class})
+    @Subcommand(permission = "cladis.modstaff.info", args = {String.class, Player.class},
+        literalIndex = 0, literals = {"info"})
     public void info(final CommandSender sender, final String info, final Player player)
     {
         if (!info.equalsIgnoreCase("info"))
             return;
 
-        final NMLink nmLink = Shortcuts.provideModule(Cladis.class).getNMLink();
-        final StringBuilder stringBuilder = new StringBuilder();
-        final nl.chimpgamer.networkmanager.api.models.player.Player nmPlayer =
-            nmLink.getPlayer(player.getUniqueId()).orElse(null);
+        final LuckPermsLink luckPerms = getLuckPermsLink();
+        final Optional<User> user = luckPerms.getUser(player.getUniqueId());
+        final Optional<Group> primaryGroup = luckPerms.getPrimaryGroup(player.getUniqueId());
 
-        if (nmPlayer == null)
+        if (user.isEmpty() || primaryGroup.isEmpty())
         {
             sender.sendPlainMessage(USER_NOT_FOUND);
             return;
         }
 
-        stringBuilder.append("Player: ")
-                     .append(player.getName())
-                     .append("\n");
-        stringBuilder.append("UUID: ")
-                     .append(nmPlayer.getUuid())
-                     .append("\n");
-        stringBuilder.append("Rank: ")
-                     .append(nmLink.getPermissionsPlayer(player.getUniqueId()).getPrimaryGroup().getName())
-                     .append("\n");
-        stringBuilder.append("IP: ")
-                     .append(nmPlayer.getIp())
-                     .append("\n");
-        stringBuilder.append("Playtime: ")
-                     .append(nmPlayer.getPlaytime())
-                     .append("\n");
-        stringBuilder.append("Last Online: ")
-                     .append(nmPlayer.getLastlogin())
-                     .append("\n");
-
-        sender.sendPlainMessage(stringBuilder.toString());
+        sender.sendPlainMessage("Player: " + player.getName()
+            + "\nUUID: " + user.get().getUniqueId()
+            + "\nRank: " + primaryGroup.get().getName());
     }
 
-    @Subcommand(permission = "cladis.modstaff.modify", args = {String.class, Player.class, String.class})
+    @Subcommand(permission = "cladis.modstaff.modify", args = {String.class, Player.class, String.class},
+        literalIndex = 0, literals = {"add", "remove"})
     public void modify(final CommandSender sender, final String arg, final Player target, final String group)
     {
-        final UUID playerUUID = target.getUniqueId();
-        final NMLink nmLink = Shortcuts.provideModule(Cladis.class).getNMLink();
-        final nl.chimpgamer.networkmanager.api.models.player.Player nmPlayer =
-            nmLink.getPlayer(playerUUID).orElse(null);
-
-        if (nmPlayer == null)
+        if (!arg.equalsIgnoreCase("add") && !arg.equalsIgnoreCase("remove"))
         {
-            sender.sendPlainMessage(USER_NOT_FOUND);
+            sender.sendPlainMessage("Invalid argument!");
             return;
         }
 
-        final Map.Entry<Integer, Group> g =
-            nmLink.getLoadedGroups().entrySet().stream().filter(e -> e.getValue().getName().equalsIgnoreCase(group))
-                  .findFirst().orElse(null);
-
-        if (g == null)
+        final LuckPermsLink luckPerms = getLuckPermsLink();
+        final Group targetGroup = luckPerms.getGroup(group).orElse(null);
+        if (targetGroup == null)
         {
             sender.sendPlainMessage("That group does not exist!");
             return;
         }
 
-        if (sender instanceof Player s && (nmLink.getPermissionsPlayer(s.getUniqueId())
-                                                 .getPrimaryGroup()
-                                                 .getId() <= g.getKey()))
-        {
-            sender.sendPlainMessage("You cannot modify a player to a higher rank than yourself!");
+        if (!canModifyTo(sender, targetGroup, luckPerms))
             return;
-        }
 
-        if (arg.equalsIgnoreCase("add"))
-        {
-            nmLink.getPlayerGroups(playerUUID).add(g.getValue());
-            sender.sendPlainMessage("Added " + target.getName() + " to " + group);
-        }
-        else if (arg.equalsIgnoreCase("remove"))
-        {
-            nmLink.getPlayerGroups(playerUUID).remove(g.getValue());
-            sender.sendPlainMessage("Removed " + target.getName() + " from " + group);
-        }
-        else
-        {
-            sender.sendPlainMessage("Invalid argument!");
-        }
+        final UUID playerUUID = target.getUniqueId();
+        final boolean adding = arg.equalsIgnoreCase("add");
+        final var update = adding
+            ? luckPerms.addGroup(playerUUID, targetGroup)
+            : luckPerms.removeGroup(playerUUID, targetGroup);
+
+        luckPerms.respondWhenComplete(update, sender, () ->
+            sender.sendPlainMessage((adding ? "Added " : "Removed ") + target.getName() + " " + (adding ? "to " : "from ")
+                + targetGroup.getName()));
     }
 
-    @Subcommand(permission = "cladis.modstaff.track", args = {String.class, Player.class})
+    @Subcommand(permission = "cladis.modstaff.track", args = {String.class, Player.class},
+        literalIndex = 0, literals = {"promote", "demote"})
     public void track(final CommandSender sender, final String arg, final Player target)
     {
-        final UUID playerUUID = target.getUniqueId();
-        final NMLink nmLink = Shortcuts.provideModule(Cladis.class).getNMLink();
-        final nl.chimpgamer.networkmanager.api.models.player.Player nmPlayer =
-            nmLink.getPlayer(playerUUID).orElse(null);
+        if (!arg.equalsIgnoreCase("promote") && !arg.equalsIgnoreCase("demote"))
+            return;
 
-        if (nmPlayer == null)
+        final LuckPermsLink luckPerms = getLuckPermsLink();
+        final UUID playerUUID = target.getUniqueId();
+        final Group primary = luckPerms.getPrimaryGroup(playerUUID).orElse(null);
+        if (primary == null)
         {
             sender.sendPlainMessage(USER_NOT_FOUND);
             return;
         }
 
-        final Group primary = nmLink.getPermissionsPlayer(playerUUID).getPrimaryGroup();
-        final int groupLevel = primary.getId();
-
-        if (arg.equalsIgnoreCase("promote"))
+        final List<Group> rankedGroups = luckPerms.getRankedGroups();
+        final int currentIndex = IntStream.range(0, rankedGroups.size())
+            .filter(index -> rankedGroups.get(index).getName().equalsIgnoreCase(primary.getName()))
+            .findFirst()
+            .orElse(-1);
+        if (currentIndex < 0)
         {
-            final Group promo = nmLink.getLoadedGroups().get(groupLevel + 1);
-            if (promo == null)
-            {
-                sender.sendPlainMessage("That user is already at the highest rank!");
-                return;
-            }
+            sender.sendPlainMessage("The player's rank has no configured LuckPerms weight.");
+            return;
+        }
 
-            nmLink.getPlayerGroups(playerUUID).remove(primary);
-            nmLink.getPlayerGroups(playerUUID).add(promo);
-            sender.sendPlainMessage("Promoted " + target.getName());
-        }
-        else if (arg.equalsIgnoreCase("demote"))
+        final int nextIndex = currentIndex + (arg.equalsIgnoreCase("promote") ? 1 : -1);
+        if (nextIndex < 0 || nextIndex >= rankedGroups.size())
         {
-            final Group demo = nmLink.getLoadedGroups().get(groupLevel - 1);
-            if (demo == null)
-            {
-                sender.sendPlainMessage("That user is already at the lowest rank!");
-                return;
-            }
+            sender.sendPlainMessage(arg.equalsIgnoreCase("promote")
+                ? "That user is already at the highest rank!"
+                : "That user is already at the lowest rank!");
+            return;
+        }
 
-            nmLink.getPlayerGroups(playerUUID).remove(primary);
-            nmLink.getPlayerGroups(playerUUID).add(demo);
-            sender.sendPlainMessage("Demoted " + target.getName());
-        }
-        else
+        final Group nextGroup = rankedGroups.get(nextIndex);
+        if (!canModifyTo(sender, nextGroup, luckPerms))
+            return;
+
+        luckPerms.respondWhenComplete(luckPerms.changePrimaryGroup(playerUUID, nextGroup), sender, () ->
+            sender.sendPlainMessage((arg.equalsIgnoreCase("promote") ? "Promoted " : "Demoted ")
+                + target.getName() + " to " + nextGroup.getName()));
+    }
+
+    private boolean canModifyTo(final CommandSender sender, final Group targetGroup, final LuckPermsLink luckPerms)
+    {
+        if (!(sender instanceof Player staffMember))
+            return true;
+
+        final Optional<Group> staffGroup = luckPerms.getPrimaryGroup(staffMember.getUniqueId());
+        if (staffGroup.isEmpty())
         {
-            sender.sendPlainMessage("Invalid argument!");
+            sender.sendPlainMessage("Unable to determine your LuckPerms rank.");
+            return false;
         }
+
+        final var staffWeight = luckPerms.getRankWeight(staffGroup.get());
+        final var targetWeight = luckPerms.getRankWeight(targetGroup);
+        if (staffWeight.isEmpty() || targetWeight.isEmpty())
+        {
+            sender.sendPlainMessage("Configure a LuckPerms weight for every rank except the default group.");
+            return false;
+        }
+
+        if (staffWeight.getAsInt() <= targetWeight.getAsInt())
+        {
+            sender.sendPlainMessage("You cannot modify a player to a rank equal to or higher than yourself!");
+            return false;
+        }
+
+        return true;
+    }
+
+    private LuckPermsLink getLuckPermsLink()
+    {
+        return Shortcuts.provideModule(Cladis.class).getLuckPermsLink();
     }
 }

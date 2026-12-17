@@ -28,10 +28,10 @@ import org.bukkit.Particle;
 public enum TrailType
 {
     /**
-     * Default trail type. Uses {@link Particle#REDSTONE}. This trail is colorable. Use {@link Particle.DustOptions} to
+     * Default trail type. Uses {@link Particle#DUST}. This trail is colorable. Use {@link Particle.DustOptions} to
      * set the particle properties.
      */
-    DEFAULT(Particle.REDSTONE),
+    DEFAULT(Particle.DUST),
     /**
      * A trail that uses {@link Particle#HEART}. This is not modifiable and will always have the same size shape and
      * color.
@@ -43,20 +43,20 @@ public enum TrailType
      */
     FLAME(Particle.FLAME),
     /**
-     * A trail that uses {@link Particle#REDSTONE}. This particle however is rainbow-colored by default and cannot have
+     * A trail that uses {@link Particle#DUST}. This particle however is rainbow-colored by default and cannot have
      * additional options set.
      */
-    RAINBOW(Particle.REDSTONE),
+    RAINBOW(Particle.DUST),
     /**
      * A trail that uses {@link Particle#NOTE}. This is colorable, however you are limited to the 24 different note
      * colors available in Minecraft.
      */
     MUSIC(Particle.NOTE),
-    SNOW(Particle.SNOWBALL),
-    SPELL(Particle.SPELL_MOB),
-    SPELL_AMBIENT(Particle.SPELL_MOB_AMBIENT),
+    SNOW(Particle.ITEM_SNOWBALL),
+    SPELL(Particle.ENTITY_EFFECT),
+    SPELL_AMBIENT(Particle.ENTITY_EFFECT),
     PORTAL(Particle.PORTAL),
-    ENCHANTMENT(Particle.ENCHANTMENT_TABLE),
+    ENCHANTMENT(Particle.ENCHANT),
     STROBE(Particle.DUST_COLOR_TRANSITION),
     VIBRATION(Particle.VIBRATION),
     SPARK(Particle.ELECTRIC_SPARK);

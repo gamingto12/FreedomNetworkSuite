@@ -23,7 +23,7 @@
 
 package fns.patchwork.permissible;
 
-import javax.annotation.concurrent.Immutable;
+import com.google.errorprone.annotations.Immutable;
 import org.bukkit.permissions.Permission;
 
 @Immutable

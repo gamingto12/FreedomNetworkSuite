@@ -37,7 +37,7 @@ import org.slf4j.LoggerFactory;
 public class FNS4J implements Audience
 {
     private final Logger logger;
-    private boolean debug = false;
+    private volatile boolean debug = false;
 
     public static final FNS4J PATCHWORK = getLogger("Patchwork");
 
@@ -65,8 +65,9 @@ public class FNS4J implements Audience
      */
     public Component info(final Supplier<String> message)
     {
-        logger.info(message.get());
-        return Component.text(message.get());
+        final String value = message.get();
+        logger.info(value);
+        return Component.text(value);
     }
 
     /**
@@ -158,8 +159,9 @@ public class FNS4J implements Audience
      */
     public Component error(final Supplier<String> message)
     {
-        logger.error(message.get());
-        return Component.text(message.get());
+        final String value = message.get();
+        logger.error(value);
+        return Component.text(value);
     }
 
     /**
@@ -200,8 +202,9 @@ public class FNS4J implements Audience
     {
         if (debug)
         {
-            logger.debug(message.get());
-            return Component.text(message.get());
+            final String value = message.get();
+            logger.debug(value);
+            return Component.text(value);
         }
         return Component.empty();
     }
@@ -285,9 +288,17 @@ public class FNS4J implements Audience
     @Override
     public void sendMessage(@NotNull final SignedMessage signedMessage, final ChatType.@NotNull Bound boundChatType)
     {
-        this.info(
-                signedMessage.message()); // TODO: We might want to investigate whether this logs the ENTIRE message,
-        // including unsigned & signed content, or only the signed part. This method was written in the assumption
-        // that it provided all content.
+        final String signedContent = signedMessage.message();
+        final Component unsignedContent = signedMessage.unsignedContent();
+        if (unsignedContent == null)
+        {
+            this.info(signedContent);
+            return;
+        }
+
+        final String unsignedText = PlainTextWrapper.toPlainText(unsignedContent);
+        this.info(unsignedText.equals(signedContent)
+            ? signedContent
+            : signedContent + " [unsigned: " + unsignedText + "]");
     }
 }

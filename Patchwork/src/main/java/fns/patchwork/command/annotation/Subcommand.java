@@ -23,35 +23,19 @@
 
 package fns.patchwork.command.annotation;
 
-import fns.patchwork.command.CommandHandler;
-import fns.patchwork.provider.ContextProvider;
+import fns.patchwork.command.Commander;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * This annotation should be used to mark methods as subcommand methods. Subcommand methods can have custom arguments
- * <i>(current supported arguments can be found in the {@link ContextProvider})</i>, and can also have a custom
- * permission. These subcommands can also be annotated with {@link Completions} to provide tab completions for the
- * subcommand. The subcommand method must be public, and must be in a class that is registered with the
- * {@link CommandHandler}.
+ * Marks a public handler method for a {@link Commander}. The first method parameter must be a
+ * {@link org.bukkit.command.CommandSender} or {@link org.bukkit.entity.Player}; the remaining parameters must match
+ * {@link #args()}.
  * <p>
- * Tab completions with the {@link Completions} annotation are only supported for subcommands. When registering
- * completions, you only need to define the completion arguments a single time. If there are other methods which
- * function as optional additional arguments for the subcommand, the previously registered arguments will still be
- * present when the user does their tab completion.
- * <p>
- * For example, if you have a subcommand method with the arguments {@code (Player, String)}, and another method which
- * has the arguments {@code (Player, String, String)}, the tab completions for the second method will still have the
- * {@code Player} and {@code String} arguments registered from the first method. You will only need to provide a
- * {@link Completion} for the additional 3rd argument.
- * <p>
- * Additionally, if the final argument is a String object, the BukkitDelegate will automatically append any additional
- * arguments to the end of the String. For example, if you have a subcommand method with the arguments
- * {@code (Player, String)}, and the user executes the command with the arguments {@code /command playerName arg2 arg3},
- * the {@code String} argument will be {@code "arg2 arg3"}. This allows for us to use a String at the end of our
- * subcommand arguments to allow for the user to input a reason.
+ * If the final declared argument is a String, it receives the remaining command input joined with spaces. Use
+ * {@link #literalIndex()} and {@link #literals()} to constrain a String argument used as a command selector.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
@@ -63,7 +47,18 @@ public @interface Subcommand
     String permission();
 
     /**
-     * @return The arguments, as classes, to use when registering this subcommand.
+     * @return The argument types parsed for this handler.
      */
     Class<?>[] args() default {};
+
+    /**
+     * The argument index and accepted values for a literal-like string selector.
+     * Leave {@link #literalIndex()} at {@code -1} when the argument is free-form.
+     */
+    int literalIndex() default -1;
+
+    /**
+     * Values accepted at {@link #literalIndex()}.
+     */
+    String[] literals() default {};
 }

@@ -23,102 +23,70 @@
 
 package fns.patchwork.command;
 
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
-import java.util.Objects;
-
-import io.github.classgraph.ClassGraph;
-import io.github.classgraph.ClassInfo;
-import io.github.classgraph.ScanResult;
-import org.bukkit.Bukkit;
-import org.bukkit.command.CommandMap;
+import java.util.Arrays;
+import java.util.List;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
+import org.jetbrains.annotations.NotNull;
 
 /**
- * Handles the registration of commands. The plugin which initializes this class should be the plugin that is
- * registering the commands.
+ * Registers commands through Paper's reloadable command lifecycle.
  */
-public class CommandHandler
+public final class CommandHandler
 {
-    /**
-     * The plugin that this command handler is registered to.
-     * <br>
-     * This should be the plugin instance which is trying to register the commands.
-     */
     private final JavaPlugin plugin;
-    /**
-     * The logger instance of the plugin this command handler is registered to.
-     */
-    private final Logger logger;
 
-    /**
-     * Creates a new command handler.
-     *
-     * @param plugin The plugin that this command handler is registered to.
-     */
-    public CommandHandler(final JavaPlugin plugin)
+    public CommandHandler(final @NotNull JavaPlugin plugin)
     {
         this.plugin = plugin;
-        this.logger = plugin.getSLF4JLogger();
     }
 
-    private @Nullable Commander instantiateCommandClass(final ClassInfo commandSubclassInfo) {
-        final Class<?> genericClass;
-
-        try {
-            genericClass = commandSubclassInfo.loadClass();
-        } catch (IllegalArgumentException e) {
-            this.logger.error("Failed to load command subclass", e);
-            return null;
-        }
-
-        final Class<? extends Commander> subClass;
-
-        try {
-            subClass = genericClass.asSubclass(Commander.class);
-        } catch (ClassCastException e) {
-            this.logger.error("Failed to cast command class to subtype of commander class", e);
-            return null;
-        }
-
-        try {
-            return subClass.getDeclaredConstructor(JavaPlugin.class).newInstance(this.plugin);
-        } catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException ignored) {
-            //
-        }
-
-        try {
-            return subClass.getDeclaredConstructor(this.plugin.getClass()).newInstance(this.plugin);
-        } catch (InstantiationException | IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
-            this.logger.error("Failed to instantiate instance of command class", e);
-            return null;
-        }
-    }
-
-    /**
-     * Registers all commands in the specified package that contains the provided class. This method will automatically
-     * delegate the command information to the Bukkit API and register with the {@link CommandMap}.
-     *
-     * @param commandClass The class to register commands from.
-     * @param <T>          The type of the command.
-     */
-    public <T extends Commander> void registerCommands(final Class<T> commandClass)
+    @SafeVarargs
+    public final void registerCommands(final @NotNull Class<? extends Commander>... commandTypes)
     {
-        final CommandMap commandMap = Bukkit.getCommandMap();
+        if (commandTypes.length == 0)
+            throw new IllegalArgumentException("At least one command type must be provided.");
 
-        try (final ScanResult scanResult = new ClassGraph()
-                .ignoreParentClassLoaders()
-                .overrideClassLoaders(commandClass.getClassLoader(), this.getClass().getClassLoader())
-                .enableClassInfo()
-                .acceptPackages(commandClass.getPackageName())
-                .scan()) {
+        final List<Commander> commands = Arrays.stream(commandTypes)
+                                               .map(this::instantiate)
+                                               .toList();
 
-            final String lowercasePluginName = this.plugin.getName().toLowerCase();
-            scanResult.getSubclasses(Commander.class).stream()
-                    .map(this::instantiateCommandClass)
-                    .filter(Objects::nonNull)
-                    .forEach(c -> commandMap.register(lowercasePluginName, new BukkitDelegate(c)));
+        plugin.getLifecycleManager()
+              .registerEventHandler(LifecycleEvents.COMMANDS, event ->
+              {
+                  for (final Commander command : commands)
+                  {
+                      final var info = command.getInfo();
+                      event.registrar()
+                           .register(info.name(), info.description(), List.of(info.aliases()), command);
+                  }
+              });
+    }
+
+    private Commander instantiate(final Class<? extends Commander> commandType)
+    {
+        try
+        {
+            Constructor<? extends Commander> constructor;
+            try
+            {
+                constructor = commandType.getDeclaredConstructor(plugin.getClass());
+            }
+            catch (NoSuchMethodException ignored)
+            {
+                constructor = commandType.getDeclaredConstructor(JavaPlugin.class);
+            }
+            return constructor.newInstance(plugin);
+        }
+        catch (NoSuchMethodException | InstantiationException | IllegalAccessException
+               | InvocationTargetException exception)
+        {
+            final Throwable cause = exception instanceof InvocationTargetException invocation
+                ? invocation.getCause()
+                : exception;
+            throw new IllegalStateException("Could not create command " + commandType.getName(), cause);
         }
     }
 }

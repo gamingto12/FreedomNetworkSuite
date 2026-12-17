@@ -25,7 +25,7 @@ package fns.cladis.command;
 
 
 import fns.cladis.Cladis;
-import fns.cladis.NMLink;
+import fns.cladis.LuckPermsLink;
 import fns.patchwork.base.Shortcuts;
 import fns.patchwork.command.Commander;
 import fns.patchwork.command.annotation.Completion;
@@ -33,7 +33,7 @@ import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
 import java.util.UUID;
-import nl.chimpgamer.networkmanager.api.models.permissions.Group;
+import net.luckperms.api.model.group.Group;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -65,8 +65,8 @@ public class OpCommand extends Commander
     @Subcommand(permission = "cladis.op", args = {Player.class})
     public void op(@NotNull final CommandSender sender, final Player player)
     {
-        final NMLink nmLink = Shortcuts.provideModule(Cladis.class).getNMLink();
-        final Group opGroup = nmLink.locateGroup("fake_op").orElse(null);
+        final LuckPermsLink luckPerms = Shortcuts.provideModule(Cladis.class).getLuckPermsLink();
+        final Group opGroup = luckPerms.getGroup("fake_op").orElse(null);
         final UUID playerUUID = player.getUniqueId();
 
         if (opGroup == null)
@@ -75,16 +75,16 @@ public class OpCommand extends Commander
             return;
         }
 
-        if (nmLink.isOp(playerUUID))
+        if (luckPerms.hasGroup(playerUUID, "fake_op"))
         {
             sender.sendPlainMessage("Player is already op.");
             return;
         }
 
 
-        nmLink.getPlayerGroups(playerUUID).add(opGroup);
-
-        sender.sendPlainMessage("You have opped " + player.getName() + ".");
-        player.sendPlainMessage("You have been opped.");
+        luckPerms.respondWhenComplete(luckPerms.addGroup(playerUUID, opGroup), sender, () -> {
+            sender.sendPlainMessage("You have opped " + player.getName() + ".");
+            player.sendPlainMessage("You have been opped.");
+        });
     }
 }

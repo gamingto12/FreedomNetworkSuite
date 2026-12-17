@@ -39,7 +39,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * This class is used to provide context to subcommand methods. This class is used by the BukkitDelegate to parse
+ * This class is used to provide context to command handlers. {@link fns.patchwork.command.Commander} uses it to parse
  * arguments for subcommands. The following types are supported:
  * <ul>
  *     <li>Boolean</li>
@@ -51,11 +51,11 @@ import org.jetbrains.annotations.Nullable;
  *     <li>Player</li>
  *     <li>World</li>
  *     <li>Location</li>
- *     <li>CommandSender</li>
+ *     <li>OfflinePlayer</li>
  *     <li>Component</li>
  * </ul>
- * All of these types can be parsed from a String input. If the String cannot be parsed into any of
- * these types, then null will be returned.
+ * All of these types can be parsed from a string input. If parsing fails,
+ * {@link #fromString(String, Class)} returns an empty Optional.
  *
  * @see #fromString(String, Class)
  */
@@ -127,12 +127,15 @@ public class ContextProvider
 
     private @Nullable Long toLong(final String string, final Class<?> clazz)
     {
-        if (clazz != Long.class || !string.endsWith("L"))
+        if (clazz != Long.class)
             return null;
 
         try
         {
-            return Long.parseLong(string);
+            final String value = string.endsWith("L") || string.endsWith("l")
+                ? string.substring(0, string.length() - 1)
+                : string;
+            return Long.parseLong(value);
         }
         catch (NumberFormatException ignored)
         {
@@ -142,12 +145,15 @@ public class ContextProvider
 
     private @Nullable Float toFloat(final String string, final Class<?> clazz)
     {
-        if (clazz != Float.class || !string.endsWith("F"))
+        if (clazz != Float.class)
             return null;
 
         try
         {
-            return Float.parseFloat(string);
+            final String value = string.endsWith("F") || string.endsWith("f")
+                ? string.substring(0, string.length() - 1)
+                : string;
+            return Float.parseFloat(value);
         }
         catch (NumberFormatException ignored)
         {

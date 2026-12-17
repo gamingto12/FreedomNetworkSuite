@@ -40,12 +40,14 @@ public interface BlockLogger
 
     boolean greaterThan(final int p0);
 
-    default boolean isPlayer() {
+    default boolean isPlayer()
+    {
         return Bukkit.getPlayer(this.getUUID()) != null;
     }
 
-    default boolean isTNT() {
+    default boolean isTNT()
+    {
         final Entity entity = Bukkit.getEntity(this.getUUID());
-        return entity != null && entity.getType() == EntityType.PRIMED_TNT;
+        return entity != null && entity.getType() == EntityType.TNT;
     }
 }

@@ -28,7 +28,7 @@ import fns.veritas.client.BotClient;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.GameRule;
+import org.bukkit.GameRules;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -42,75 +42,57 @@ public class BukkitNative implements Listener
     private final BotClient bot;
     private final Veritas plugin;
 
-    public BukkitNative(final Veritas plugin)
+    public BukkitNative(final Veritas plugin, final BotClient bot)
     {
         this.plugin = plugin;
-        this.bot = plugin.getAggregate().getBot();
+        this.bot = bot;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerJoin(PlayerJoinEvent event)
     {
-        plugin.getAggregate()
-              .getBot()
-              .messageChatChannel("**" + plugin.getAggregate()
-                                               .getBot()
-                                               .deformat(event.getPlayer().getName())
-                                      + " joined the server" + "**", true);
+        bot.messageChatChannel("**" + bot.deformat(event.getPlayer().getName())
+            + " joined the server" + "**", true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerLeave(PlayerQuitEvent event)
     {
-        plugin.getAggregate()
-              .getBot()
-              .messageChatChannel("**"
-                                      + plugin.getAggregate()
-                                              .getBot()
-                                              .deformat(event.getPlayer().getName())
-                                      + " left the server" + "**", true);
+        bot.messageChatChannel("**" + bot.deformat(event.getPlayer().getName())
+            + " left the server" + "**", true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerDeath(PlayerDeathEvent event)
     {
         //Avoiding NPE Unboxing Warnings
-        Boolean b = event.getEntity()
+        final Boolean b = event.getEntity()
                          .getWorld()
-                         .getGameRuleValue(GameRule.SHOW_DEATH_MESSAGES);
+                         .getGameRuleValue(GameRules.SHOW_DEATH_MESSAGES);
         if (b == null || !b)
         {
             return;
         }
 
-        Component deathMessage = event.deathMessage();
+        final Component deathMessage = event.deathMessage();
 
         if (deathMessage != null)
         {
-            plugin.getAggregate()
-                  .getBot()
-                  .messageChatChannel("**"
-                                          + plugin.getAggregate()
-                                                  .getBot()
-                                                  .deformat(
-                                                      PlainTextComponentSerializer.plainText()
-                                                                                  .serialize(
-                                                                                      deathMessage))
-                                          + "**", true);
+            bot.messageChatChannel("**"
+                + bot.deformat(PlainTextComponentSerializer.plainText().serialize(deathMessage))
+                + "**", true);
         }
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onAsyncPlayerChat(final AsyncChatEvent event)
     {
-        Player player = event.getPlayer();
-        String message = PlainTextComponentSerializer.plainText().serialize(event.message());
+        final Player player = event.getPlayer();
+        final String message = PlainTextComponentSerializer.plainText().serialize(event.message());
 
-        if (!plugin.getServer().hasWhitelist() && bot != null)
+        if (!plugin.getServer().hasWhitelist())
         {
-            plugin.getAggregate().getBot().messageChatChannel(player.getName()
-                                                                  + " » "
-                                                                  + message, true);
+            bot.messageChatChannel(player.getName() + " » " + message, true);
         }
     }
 }

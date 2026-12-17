@@ -34,6 +34,7 @@ import fns.veritas.cmd.base.BotCommand;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
 
 public class KickCommand implements BotCommand
 {
@@ -44,7 +45,7 @@ public class KickCommand implements BotCommand
     }
 
     @Override
-    public Mono<Void> handle(ChatInputInteractionEvent event)
+    public Mono<Void> handle(final ChatInputInteractionEvent event, final Scheduler serverScheduler)
     {
         final String playerName = event.getOption("player")
                                        .flatMap(ApplicationCommandInteractionOption::getValue)
@@ -60,31 +61,28 @@ public class KickCommand implements BotCommand
                         .getAggregate()
                         .getBot()
                         .isAdmin(user)
-                        .doOnSuccess(b ->
-                                     {
-                                         if (Boolean.FALSE.equals(b))
-                                             return;
+                        .publishOn(serverScheduler)
+                        .flatMap(isAdmin ->
+                        {
+                            if (!isAdmin)
+                                return event.reply("You are not allowed to use this command.")
+                                            .withEphemeral(true)
+                                            .then();
 
-                                         final Player player = Bukkit.getPlayer(playerName);
-                                         if (player == null)
-                                         {
-                                             event.reply()
-                                                  .withEphemeral(true)
-                                                  .withContent("Player not found")
-                                                  .block();
-                                             return;
-                                         }
+                            final Player player = Bukkit.getPlayer(playerName);
+                            if (player == null)
+                                return event.reply("Player not found.")
+                                            .withEphemeral(true)
+                                            .then();
 
-                                         player.kick(MiniMessageWrapper.deserialize(true, reason));
-                                         event.reply()
-                                              .withContent("Kicked " + playerName)
-                                              .withEphemeral(true)
-                                              .block();
-
-                                         event.getInteractionResponse()
-                                              .createFollowupMessage(user.getUsername() + ": Kicked " + playerName)
-                                              .then();
-                                     })
-                        .then();
+                            player.kick(MiniMessageWrapper.deserialize(true, reason));
+                            return event.reply("Kicked " + playerName)
+                                        .withEphemeral(true)
+                                        .then()
+                                        .then(event.getInteractionResponse()
+                                                   .createFollowupMessage(
+                                                       user.getUsername() + ": Kicked " + playerName)
+                                                   .then());
+                        });
     }
 }

@@ -28,7 +28,6 @@ import com.electronwill.nightconfig.core.ConfigFormat;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import fns.patchwork.provider.ContextProvider;
 import fns.patchwork.utils.FileUtils;
-import fns.patchwork.utils.logging.FNS4J;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
@@ -39,7 +38,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -120,10 +118,12 @@ public final class GenericConfig implements Configuration
     @Override
     public void load() throws IOException
     {
+        this.config.clear();
+        if (this.configFile.length() == 0)
+            return;
+
         try (final FileReader reader = new FileReader(this.configFile))
         {
-            this.config.clear();
-
             final UnmodifiableConfig parsed = this.configType.getParser().parse(reader).unmodifiable();
             this.config.putAll(parsed);
         }
@@ -159,70 +159,36 @@ public final class GenericConfig implements Configuration
         return this.getConfig().get(path);
     }
 
-
-    /*
-     * I am pretty sure that this works, but not really.
-     * This is sort of a shot in the dark because Night Config did specify that they support collections
-     * in TOML and JSON files, but there is no specific get method for objects that are not primitives.
-     * Additionally, not all primitives are natively supported.
-     */
     @Override
     public @Unmodifiable <T> Collection<T> getCollection(String path, Class<T> clazz)
     {
-        if (!(this.getConfig().get(path) instanceof Collection<?>))
-            throw new IllegalArgumentException(String.format("Value at path %s is not a collection!", path));
+        if (!(this.getConfig().get(path) instanceof Collection<?> values))
+            return List.of();
 
-        final Collection<?> collection = this.getConfig().get(path);
-        final Collection<T> collected = new ArrayList<>();
+        final List<T> collected = new ArrayList<>(values.size());
+        for (final Object value : values)
+        {
+            final Optional<T> converted;
+            if (clazz.isInstance(value))
+                converted = Optional.of(clazz.cast(value));
+            else if (value instanceof String string)
+                converted = PROVIDER.fromString(string, clazz);
+            else
+                converted = Optional.empty();
 
-        collection.stream()
-                  .map(obj ->
-                       {
-                           final Optional<T> optional;
+            if (converted.isEmpty())
+                return List.of();
 
-                           if (obj instanceof String string)
-                               optional = PROVIDER.fromString(string, clazz);
-                           else if (clazz.isInstance(obj))
-                               optional = Optional.of(clazz.cast(obj));
-                           else
-                               optional = Optional.empty();
+            collected.add(converted.get());
+        }
 
-                           return optional;
-                       })
-                  .filter(Optional::isPresent)
-                  .map(Optional::get)
-                  .collect(Collectors.toCollection(() -> collected));
-
-        return collected;
+        return List.copyOf(collected);
     }
 
-    /*
-     * I am pretty sure that this works, but not really.
-     * This is sort of a shot in the dark because Night Config did specify that they support collections
-     * in TOML and JSON files, but there is no specific get method for objects that are not primitives.
-     * Additionally, not all primitives are natively supported.
-     */
     @Override
     public @Unmodifiable List<String> getStringList(String path)
     {
-        if (!(this.getConfig().get(path) instanceof Collection<?> c))
-            throw new IllegalArgumentException(String.format("Value at path %s is not a collection!", path));
-
-        final Collection<?> collection = this.getConfig().get(path);
-        final List<String> list = new ArrayList<>();
-
-        if (c.isEmpty() || !(c.toArray()[0] instanceof String))
-        {
-            FNS4J.PATCHWORK.warn(String.format("Collection at path %s is empty or does not contain strings!", path));
-            FNS4J.PATCHWORK.warn("Returning empty list!");
-            return list;
-        }
-
-        collection.stream()
-                  .map(String.class::cast)
-                  .collect(Collectors.toCollection(() -> list));
-
-        return list;
+        return List.copyOf(this.getCollection(path, String.class));
     }
 
     @Override

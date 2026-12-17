@@ -27,13 +27,15 @@ import discord4j.core.DiscordClientBuilder;
 import discord4j.core.GatewayDiscordClient;
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
 import discord4j.core.object.entity.Guild;
-import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.PartialMember;
-import discord4j.core.object.entity.Role;
 import discord4j.core.object.entity.User;
 import discord4j.core.object.entity.channel.Channel;
 import discord4j.core.object.entity.channel.TextChannel;
 import discord4j.core.spec.MessageCreateSpec;
+import discord4j.gateway.intent.Intent;
+import discord4j.gateway.intent.IntentSet;
+import fns.veritas.Aggregate;
+import fns.veritas.Veritas;
 import fns.veritas.cmd.base.BotCommandHandler;
 import java.util.List;
 import java.util.Objects;
@@ -44,23 +46,43 @@ public class BotClient
     private final GatewayDiscordClient client;
     private final BotConfig config;
     private final List<String> subdomains;
+    private final BotCommandHandler commandHandler;
 
-    public BotClient(final BotConfig config)
+    public BotClient(final Veritas plugin, final BotConfig config)
     {
         this.config = config;
         this.subdomains = List.of("discordapp.com", "discord.com", "discord.gg");
 
         this.client = DiscordClientBuilder.create(config.getToken())
                                           .build()
+                                          .gateway()
+                                          .setEnabledIntents(IntentSet.of(Intent.GUILDS,
+                                                                         Intent.GUILD_MESSAGES,
+                                                                         Intent.MESSAGE_CONTENT))
                                           .login()
                                           .block();
 
         if (client == null)
             throw new IllegalStateException();
 
-        final BotCommandHandler handler = new BotCommandHandler(client.getRestClient());
+        this.commandHandler = new BotCommandHandler(plugin, client.getRestClient());
+        commandHandler.registerCommands()
+                      .onErrorResume(error ->
+                      {
+                          Aggregate.getLogger().error("Failed to register Discord slash commands.");
+                          Aggregate.getLogger().error(error);
+                          return Mono.empty();
+                      })
+                      .subscribe();
 
-        client.on(ChatInputInteractionEvent.class, handler::handle);
+        client.on(ChatInputInteractionEvent.class)
+              .flatMap(commandHandler::handle)
+              .subscribe(ignored -> {},
+                         error ->
+                         {
+                             Aggregate.getLogger().error("Discord slash command event stream failed.");
+                             Aggregate.getLogger().error(error);
+                         });
     }
     public GatewayDiscordClient getClient()
     {
@@ -69,26 +91,43 @@ public class BotClient
 
     public void messageChatChannel(String message, boolean system)
     {
-        String channelID = config.getChatChannelId().asString();
+        sendChatChannelMessage(message, system)
+            .onErrorResume(error ->
+            {
+                Aggregate.getLogger().error("Failed to send message to the chat channel.");
+                Aggregate.getLogger().error(error);
+                return Mono.empty();
+            })
+            .subscribe();
+    }
 
-        String sanitizedMessage = (system) ? message : sanitizeChatMessage(message);
+    public Mono<Void> sendChatChannelMessage(final String message, final boolean system)
+    {
+        if (config.getChatChannelId().asLong() == 0)
+            return Mono.empty();
+
+        final String sanitizedMessage = (system) ? message : sanitizeChatMessage(message);
 
         if (sanitizedMessage.isBlank())
-            return;
+            return Mono.empty();
 
-        if (!channelID.isEmpty())
-        {
-            MessageCreateSpec spec = MessageCreateSpec.builder()
-                                                      .content(sanitizedMessage)
-                                                      .build();
+        final MessageCreateSpec spec = MessageCreateSpec.builder()
+                                                        .content(sanitizedMessage)
+                                                        .build();
 
-            Mono<Message> sentMessage = getClient()
-                .getChannelById(config.getChatChannelId())
-                .ofType(TextChannel.class)
-                .flatMap(c -> c.createMessage(spec));
+        return getClient()
+            .getChannelById(config.getChatChannelId())
+            .ofType(TextChannel.class)
+            .switchIfEmpty(Mono.error(new IllegalStateException(
+                "The configured chat channel does not exist or is not a text channel.")))
+            .flatMap(channel -> channel.createMessage(spec))
+            .then();
+    }
 
-            sentMessage.subscribe();
-        }
+    public Mono<Void> shutdown()
+    {
+        return client.logout()
+                     .doFinally(signal -> commandHandler.shutdown());
     }
 
     private String sanitizeChatMessage(String message)
@@ -131,11 +170,13 @@ public class BotClient
             .hasElement();
     }
 
-    public Mono<Channel> getLogsChannel() {
+    public Mono<Channel> getLogsChannel()
+    {
         return getGuild().flatMap(guild -> guild.getChannelById(getConfig().getLogChannelId()));
     }
 
-    public Mono<Channel> getChatChannel() {
+    public Mono<Channel> getChatChannel()
+    {
         return getGuild().flatMap(guild -> guild.getChannelById(getConfig().getChatChannelId()));
     }
 

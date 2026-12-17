@@ -45,10 +45,10 @@ public class ServerListener
     private final BotClient bot;
     private final Veritas plugin;
 
-    public ServerListener(final Veritas plugin)
+    public ServerListener(final Veritas plugin, final BotClient bot)
     {
         this.plugin = plugin;
-        this.bot = plugin.getAggregate().getBot();
+        this.bot = bot;
     }
 
     public Mono<Void> minecraftChatBound()
@@ -72,16 +72,16 @@ public class ServerListener
 
     private void doMessageBodyDetails(MessageCreateEvent m)
     {
-        Member member = m.getMember().orElseThrow();
-        Message msg = m.getMessage();
+        final Member member = m.getMember().orElseThrow();
+        final Message msg = m.getMessage();
 
-        TextComponent.Builder builder = Component.text();
-        TextComponent prefix = Component.text("[", NamedTextColor.DARK_GRAY)
+        final TextComponent.Builder builder = Component.text();
+        final TextComponent prefix = Component.text("[", NamedTextColor.DARK_GRAY)
                                         .append(Component.text("Discord", NamedTextColor.DARK_AQUA)
                                                          .hoverEvent(HoverEvent.showText(
                                                              Component.text("Click to join our Discord server!")))
                                                          .clickEvent(ClickEvent.openUrl(
-                                                             plugin.getAggregate().getBotConfig().getInviteLink())))
+                                                             bot.getConfig().getInviteLink())))
                                         .append(Component.text("] ", NamedTextColor.DARK_GRAY));
         TextComponent user = Component.empty();
 

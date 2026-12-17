@@ -1,7 +1,7 @@
 plugins {
     id 'java'
     id 'java-library'
-    id 'net.minecrell.plugin-yml.bukkit' version '0.6.0'
+    id 'net.minecrell.plugin-yml.bukkit' version '0.6.0' apply false
 }
 
 group 'fns'
@@ -14,14 +14,17 @@ subprojects {
     apply plugin: 'java-library'
     apply plugin: 'net.minecrell.plugin-yml.bukkit'
 
+    java {
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
+    }
 
     repositories {
-        jcenter()
         mavenCentral()
 
         maven {
-            name = 'Paper'
-            url = 'https://repo.papermc.io/repository/maven-snapshots/'
+            name = 'PaperMC'
+            url = 'https://repo.papermc.io/repository/maven-public/'
         }
 
         maven {
@@ -36,16 +39,17 @@ subprojects {
     }
 
     bukkit {
-        apiVersion = "1.20"
+        apiVersion = "26.3"
         authors = ["allinkdev",
                    "Paldiu",
                    "evallll",
                    "FlorianMichael/EnZaXD",
-                   "VideoGameSmash12"]
+                   "VideoGameSmash12",
+                   "gamingto12"]
     }
 
     dependencies {
-        compileOnly 'io.papermc.paper:paper-api:1.20.1-R0.1-SNAPSHOT'
+        compileOnly 'io.papermc.paper:paper-api:26.3.build.+'
         compileOnly 'org.javassist:javassist:3.29.1-GA'
         compileOnly 'org.apache.commons:commons-lang3:3.12.0'
         compileOnly 'org.apache.commons:commons-collections4:4.2'
@@ -53,10 +57,8 @@ subprojects {
         compileOnly 'com.google.code.gson:gson:2.8.8'
         compileOnly 'io.github.classgraph:classgraph:4.8.162'
         compileOnly 'org.slf4j:slf4j-api:1.7.36'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     }
-
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'

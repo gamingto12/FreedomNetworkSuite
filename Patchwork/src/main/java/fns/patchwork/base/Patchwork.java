@@ -34,6 +34,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.ApiStatus;
 
+import java.util.List;
+
 /**
  * The base class for Patchwork.
  */
@@ -66,7 +68,7 @@ public class Patchwork extends JavaPlugin
                     .registerService(SubscriptionProvider.asyncService(this, eventBus));
 
         Registration.getServiceTaskRegistry()
-                    .registerService(SubscriptionProvider.asyncService(this, runner));
+                    .registerService(SubscriptionProvider.syncService(this, runner));
 
         // Will execute post-world
         getExecutor().getSync()
@@ -142,7 +144,7 @@ public class Patchwork extends JavaPlugin
         public void tick()
         {
             final ServiceTaskRegistry r = Registration.getServiceTaskRegistry();
-            r.getServices().forEach(s ->
+            List.copyOf(r.getServices()).forEach(s ->
                                     {
                                         if (!s.isActive())
                                         {
@@ -150,7 +152,7 @@ public class Patchwork extends JavaPlugin
                                         }
                                     });
 
-            r.getTasks().forEach(t ->
+            List.copyOf(r.getTasks()).forEach(t ->
                                  {
                                      if (!t.isActive())
                                      {

@@ -24,15 +24,15 @@
 package fns.veritas.cmd.base;
 
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
-import fns.patchwork.utils.container.Trio;
 import fns.veritas.messaging.Embed;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
 
 public interface BotCommand
 {
     String getName();
 
-    Mono<Void> handle(final ChatInputInteractionEvent event);
+    Mono<Void> handle(final ChatInputInteractionEvent event, final Scheduler serverScheduler);
 
     default Embed embedContent(final String field,
                                                        final String value,

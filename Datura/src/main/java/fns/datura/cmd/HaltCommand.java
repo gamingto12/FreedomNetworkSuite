@@ -80,7 +80,8 @@ public class HaltCommand extends Commander
         }
     }
 
-    @Subcommand(permission = "datura.halt.all", args = {String.class, String.class})
+    @Subcommand(permission = "datura.halt.all", args = {String.class, String.class},
+        literalIndex = 0, literals = {"all"})
     public void haltAll(final CommandSender sender, final String all, final String toggle)
     {
         if (all.equalsIgnoreCase("all"))

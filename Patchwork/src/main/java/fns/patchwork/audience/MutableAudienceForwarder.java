@@ -23,8 +23,8 @@
 
 package fns.patchwork.audience;
 
-import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.kyori.adventure.audience.Audience;
@@ -42,17 +42,16 @@ import org.jetbrains.annotations.NotNull;
 
 /**
  * A replacement for {@link net.kyori.adventure.audience.ForwardingAudience} that allows for audiences to be removed and
- * added at will. Not thread safe.
+ * added at will. Audience additions and removals are thread-safe, and forwarding iterates over a stable snapshot.
  * <p>
  * This is intended for use in toggleable logging systems, for example, potion spy.
  */
-// TODO: Work on thread-safety (or thread-safe alternative)
 public class MutableAudienceForwarder implements Audience
 {
     /**
      * The audiences that this forwards to.
      */
-    private final Set<Audience> audiences = new HashSet<>();
+    private final Set<Audience> audiences = new CopyOnWriteArraySet<>();
 
     /**
      * Creates a new {@link MutableAudienceForwarder} with the given audiences.

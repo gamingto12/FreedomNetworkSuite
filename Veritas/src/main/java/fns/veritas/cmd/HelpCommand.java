@@ -30,6 +30,7 @@ import fns.veritas.messaging.EmbedWrapper;
 import java.util.ArrayList;
 import java.util.List;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
 
 public class HelpCommand implements BotCommand
 {
@@ -40,7 +41,7 @@ public class HelpCommand implements BotCommand
     }
 
     @Override
-    public Mono<Void> handle(ChatInputInteractionEvent event)
+    public Mono<Void> handle(final ChatInputInteractionEvent event, final Scheduler serverScheduler)
     {
         final List<Embed> content = new ArrayList<>();
         final EmbedWrapper e = new EmbedWrapper();

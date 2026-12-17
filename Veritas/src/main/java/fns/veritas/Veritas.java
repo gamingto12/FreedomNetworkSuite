@@ -23,7 +23,10 @@
 
 package fns.veritas;
 
+import fns.veritas.client.BotClient;
+import java.time.Duration;
 import org.bukkit.plugin.java.JavaPlugin;
+import reactor.core.publisher.Mono;
 
 public class Veritas extends JavaPlugin
 {
@@ -34,8 +37,39 @@ public class Veritas extends JavaPlugin
     {
         this.aggregate = new Aggregate(this);
 
+        final BotClient bot = aggregate.getBot();
+        if (bot == null)
+            return;
+
         Aggregate.getLogger()
                  .info("Veritas has been enabled!");
+        bot.messageChatChannel("**Server has started**", true);
+    }
+
+    @Override
+    public void onDisable()
+    {
+        if (aggregate == null || aggregate.getBot() == null)
+            return;
+
+        final BotClient bot = aggregate.getBot();
+        try
+        {
+            bot.sendChatChannelMessage("**Server is shutting down**", true)
+               .onErrorResume(error ->
+               {
+                   Aggregate.getLogger().error("Failed to send the shutdown notification.");
+                   Aggregate.getLogger().error(error);
+                   return Mono.empty();
+               })
+               .then(bot.shutdown())
+               .block(Duration.ofSeconds(5));
+        }
+        catch (RuntimeException error)
+        {
+            Aggregate.getLogger().error("Failed to shut down the Discord client cleanly.");
+            Aggregate.getLogger().error(error);
+        }
     }
 
     public Aggregate getAggregate()

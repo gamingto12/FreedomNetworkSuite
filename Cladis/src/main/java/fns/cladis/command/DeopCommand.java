@@ -24,7 +24,7 @@
 package fns.cladis.command;
 
 import fns.cladis.Cladis;
-import fns.cladis.NMLink;
+import fns.cladis.LuckPermsLink;
 import fns.patchwork.base.Shortcuts;
 import fns.patchwork.command.Commander;
 import fns.patchwork.command.annotation.Completion;
@@ -32,7 +32,7 @@ import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
 import java.util.UUID;
-import nl.chimpgamer.networkmanager.api.models.permissions.Group;
+import net.luckperms.api.model.group.Group;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -57,7 +57,7 @@ public class DeopCommand extends Commander
      *
      * @param plugin The plugin which contains this command.
      */
-    protected DeopCommand(@NotNull final JavaPlugin plugin)
+    public DeopCommand(@NotNull final JavaPlugin plugin)
     {
         super(plugin);
     }
@@ -67,8 +67,8 @@ public class DeopCommand extends Commander
     {
         final UUID playerUUID = player.getUniqueId();
 
-        final NMLink nmLink = Shortcuts.provideModule(Cladis.class).getNMLink();
-        final Group opGroup = nmLink.deopGroup();
+        final LuckPermsLink luckPerms = Shortcuts.provideModule(Cladis.class).getLuckPermsLink();
+        final Group opGroup = luckPerms.getGroup("fake_op").orElse(null);
 
         if (opGroup == null)
         {
@@ -76,15 +76,15 @@ public class DeopCommand extends Commander
             return;
         }
 
-        if (nmLink.isDeop(playerUUID))
+        if (!luckPerms.hasGroup(playerUUID, "fake_op"))
         {
             sender.sendPlainMessage("Player is not op.");
             return;
         }
 
-        nmLink.getPlayerGroups(playerUUID).remove(opGroup);
-
-        sender.sendPlainMessage("Player deopped.");
-        player.sendPlainMessage("You have been deopped!");
+        luckPerms.respondWhenComplete(luckPerms.removeGroup(playerUUID, opGroup), sender, () -> {
+            sender.sendPlainMessage("Player deopped.");
+            player.sendPlainMessage("You have been deopped!");
+        });
     }
 }

@@ -23,7 +23,7 @@
 
 package fns.veritas.messaging;
 
-import discord4j.core.object.component.LayoutComponent;
+import discord4j.core.object.component.TopLevelMessageComponent;
 import discord4j.core.spec.MessageCreateFields;
 import discord4j.core.spec.MessageCreateSpec;
 import discord4j.rest.util.AllowedMentions;
@@ -62,9 +62,9 @@ public class SimpleMessageWrapper
         this.spec.allowedMentions(allowedMentions);
     }
 
-    public void setLayoutComponents(final LayoutComponent... components)
+    public void setLayoutComponents(final TopLevelMessageComponent... components)
     {
-        for (final LayoutComponent component : components)
+        for (final TopLevelMessageComponent component : components)
         {
             this.spec.addComponent(component);
         }

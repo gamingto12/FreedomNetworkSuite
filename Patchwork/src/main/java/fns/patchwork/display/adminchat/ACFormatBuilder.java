@@ -37,10 +37,7 @@ public class ACFormatBuilder
     private String prefix = "Admin";
     private String chatSplitter = ">>";
 
-    private ACFormatBuilder()
-    {
-
-    }
+    private ACFormatBuilder() {}
 
     public static ACFormatBuilder format()
     {

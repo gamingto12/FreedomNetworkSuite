@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Bukkit;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
 
 public class TpsCommand implements BotCommand
 {
@@ -41,7 +42,7 @@ public class TpsCommand implements BotCommand
     }
 
     @Override
-    public Mono<Void> handle(ChatInputInteractionEvent event)
+    public Mono<Void> handle(final ChatInputInteractionEvent event, final Scheduler serverScheduler)
     {
         final double[] tps = Bukkit.getServer().getTPS();
         final EmbedWrapper e = new EmbedWrapper();

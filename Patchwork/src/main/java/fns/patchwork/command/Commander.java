@@ -28,179 +28,401 @@ import fns.patchwork.command.annotation.Completion;
 import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
+import fns.patchwork.provider.ContextProvider;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
+import java.util.TreeSet;
+import net.kyori.adventure.text.Component;
+import io.papermc.paper.command.brigadier.BasicCommand;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * This is the base command class which should be extended when creating a new command. Commands must be annotated with
- * the {@link Info} and {@link Permissive} annotations in order to be properly registered with the
- * {@link CommandHandler}.
- * <p>
- * One single method can be annotated with the {@link Base} annotation to specify that method should be called when the
- * command is executed without any arguments.
- * <br>
- * You are allowed to have as many methods as you want which are annotated with the {@link Subcommand} annotation. These
- * methods will be called when the command is executed with the specified subcommand.
- * <br>
- * You are also allowed to use multiple {@link Completion} annotations per class to define the tab completions for each method. 
- * <br>
- * When creating {@link Completion} annotations, you only need to register arguments a single time per class. For more
- * information, see {@link Subcommand}.
+ * Base for Paper Brigadier-backed commands. Annotations describe handlers while
+ * Paper owns registration, dispatch, permissions, and completion lifecycle.
  */
-public abstract class Commander
+public abstract class Commander implements BasicCommand
 {
-    /**
-     * The plugin which owns this command.
-     */
     private final JavaPlugin plugin;
-    /**
-     * The {@link Info} annotation for this command.
-     */
     private final Info info;
-    /**
-     * The {@link Permissive} annotation for this command.
-     */
     private final Permissive perms;
-    /**
-     * A map of all subcommands and their related methods for this command.
-     */
-    private final Map<Subcommand, Method> subcommands;
-    /**
-     * A set of all {@link Completion} annotations for this command.
-     */
-    private final Set<Completion> completions;
-    /**
-     * The method which should be called when the command is executed without any arguments.
-     */
+    private final List<SubcommandHandler> subcommands;
+    private final List<Completion> completions;
     private final Method baseMethod;
 
-    /**
-     * Initializes this command object. The provided {@link JavaPlugin} should be the plugin which contains the
-     * command.
-     * <p>
-     * This constructor will automatically register all subcommands and completions for this command. It will also
-     * automatically infer all required information from the provided {@link Info} and {@link Permissive} annotations.
-     *
-     * @param plugin The plugin which contains this command.
-     */
     protected Commander(final @NotNull JavaPlugin plugin)
     {
-        this.info = this.getClass()
-                        .getDeclaredAnnotation(Info.class);
-        this.perms = this.getClass()
-                         .getDeclaredAnnotation(Permissive.class);
         this.plugin = plugin;
-        this.subcommands = new HashMap<>();
-        this.completions = new HashSet<>();
+        this.info = requireAnnotation(Info.class);
+        this.perms = requireAnnotation(Permissive.class);
+        if (info.name().isBlank())
+            throw new IllegalArgumentException("Command name cannot be blank: " + getClass().getName());
 
-        if (this.getClass()
-                .isAnnotationPresent(Base.class))
-        {
-            final Method method = Stream.of(this.getClass()
-                                                .getDeclaredMethods())
-                                        .filter(m -> m.isAnnotationPresent(Base.class))
-                                        .findFirst()
-                                        .orElseThrow(() -> new RuntimeException(
-                                                "Base annotation present but no method found."));
+        final List<Method> methods = Arrays.stream(getClass().getDeclaredMethods())
+                                           .sorted(Comparator.comparing(Method::getName))
+                                           .toList();
+        final List<Method> baseMethods = methods.stream()
+                                                .filter(method -> method.isAnnotationPresent(Base.class))
+                                                .toList();
+        if (baseMethods.size() > 1)
+            throw new IllegalArgumentException("Only one @Base handler is allowed: " + getClass().getName());
+        this.baseMethod = baseMethods.isEmpty() ? null : baseMethods.getFirst();
+        if (baseMethod != null)
+            validateHandler(baseMethod, new Class<?>[0]);
 
-            this.baseMethod = method;
-        } else
+        this.subcommands = methods.stream()
+                                  .filter(method -> method.isAnnotationPresent(Subcommand.class))
+                                  .map(method -> {
+                                      final Subcommand annotation = method.getAnnotation(Subcommand.class);
+                                      validateHandler(method, annotation.args());
+                                      validateLiterals(annotation);
+                                      return new SubcommandHandler(method, annotation);
+                                  })
+                                  .toList();
+        this.completions = List.of(getClass().getAnnotationsByType(Completion.class));
+        if (baseMethod == null && subcommands.isEmpty())
+            throw new IllegalArgumentException("Command has no handlers: " + getClass().getName());
+        for (final Completion completion : completions)
         {
-            this.baseMethod = null;
+            if (completion.index() < 0)
+                throw new IllegalArgumentException("Completion index cannot be negative: " + getClass().getName());
+        }
+    }
+
+    @Override
+    public final @Nullable String permission()
+    {
+        return perms.perm().isBlank() ? null : perms.perm();
+    }
+
+    @Override
+    public final boolean canUse(final CommandSender sender)
+    {
+        final String permission = permission();
+        return permission == null || sender.hasPermission(permission);
+    }
+
+    @Override
+    public final void execute(final CommandSourceStack source, final String[] args)
+    {
+        final CommandSender sender = source.getSender();
+        if (perms.onlyPlayers() && !(sender instanceof Player))
+        {
+            sender.sendMessage(Component.text("This command can only be run by players."));
+            return;
+        }
+        if (!canUse(sender))
+        {
+            sender.sendMessage(Component.text(perms.noPerms()));
+            return;
         }
 
-        registerAnnotations();
+        if (args.length == 0)
+        {
+            if (baseMethod == null)
+            {
+                sendUsage(sender);
+                return;
+            }
+            invoke(baseMethod, sender, new Object[0]);
+            return;
+        }
+
+        final List<ResolvedHandler> matches = new ArrayList<>();
+        final ContextProvider provider = new ContextProvider();
+        for (final SubcommandHandler handler : subcommands)
+        {
+            final Optional<Object[]> parsed = parseArguments(args, handler, provider);
+            parsed.ifPresent(objects -> matches.add(new ResolvedHandler(handler, objects)));
+        }
+        if (matches.isEmpty())
+        {
+            sendUsage(sender);
+            return;
+        }
+
+        final int mostSpecificArgumentCount = matches.stream()
+                                                     .mapToInt(match -> match.handler().annotation().args().length)
+                                                     .max()
+                                                     .orElseThrow();
+        final List<ResolvedHandler> mostSpecific = matches.stream()
+                                                          .filter(match -> match.handler()
+                                                                                .annotation()
+                                                                                .args()
+                                                                                .length == mostSpecificArgumentCount)
+                                                          .toList();
+        final int mostSpecificLiteralCount = mostSpecific.stream()
+                                                         .mapToInt(match -> match.handler()
+                                                                                .annotation()
+                                                                                .literals()
+                                                                                .length)
+                                                         .max()
+                                                         .orElse(0);
+        final List<ResolvedHandler> selected = mostSpecific.stream()
+                                                           .filter(match -> match.handler()
+                                                                                 .annotation()
+                                                                                 .literals()
+                                                                                 .length == mostSpecificLiteralCount)
+                                                           .toList();
+        if (selected.size() != 1)
+        {
+            plugin.getSLF4JLogger().error("Ambiguous command handlers for /{} {}",
+                                          info.name(), String.join(" ", args));
+            sendUsage(sender);
+            return;
+        }
+
+        final ResolvedHandler resolved = selected.getFirst();
+        final String permission = resolved.handler().annotation().permission();
+        if (!permission.isBlank() && !sender.hasPermission(permission))
+        {
+            sender.sendMessage(Component.text(perms.noPerms()));
+            return;
+        }
+        invoke(resolved.handler().method(), sender, resolved.arguments());
     }
 
-    /**
-     * Registers all subcommands and completions for this command.
-     */
-    private void registerAnnotations()
+    @Override
+    public final @NotNull List<String> suggest(final CommandSourceStack source, final String[] args)
     {
-        Stream.of(this.getClass()
-                      .getDeclaredMethods())
-              .filter(method -> method.isAnnotationPresent(Subcommand.class))
-              .forEach(method -> this.subcommands.put(
-                      method.getDeclaredAnnotation(Subcommand.class),
-                      method));
+        if (args.length == 0)
+            return List.of();
 
-        List.of(this.getClass()
-                    .getDeclaredAnnotationsByType(Completion.class))
-            .stream()
-            .forEach(completions::add);
+        final String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
+        final int argumentIndex = args.length - 1;
+        final Set<String> suggestions = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (final Completion completion : completions)
+        {
+            if (completion.index() != argumentIndex)
+                continue;
+            for (final String suggestion : completion.args())
+                addSuggestions(suggestions, suggestion, prefix);
+        }
+        return List.copyOf(suggestions);
     }
 
-    /**
-     * Gets the method which should be called when the command is executed without any arguments.
-     * <br>
-     * This method will return null if the command does not have a base method.
-     *
-     * @return The base method for this command, or null if the command does not have a base method.
-     */
-    @Nullable
-    public Method getBaseMethod()
+    private void addSuggestions(final Set<String> suggestions, final String value, final String prefix)
     {
-        return baseMethod;
+        final List<String> values = switch (value)
+        {
+            case "%player%" -> Bukkit.getOnlinePlayers()
+                                      .stream()
+                                      .map(Player::getName)
+                                      .toList();
+            case "%world%" -> Bukkit.getWorlds()
+                                     .stream()
+                                     .map(World::getName)
+                                     .toList();
+            case "%number%" -> List.of("0", "1", "2", "3", "4", "5", "6", "7", "8", "9");
+            case "%material%" -> Arrays.stream(Material.values())
+                                       .map(Material::name)
+                                       .toList();
+            case "%location%" -> Bukkit.getWorlds()
+                                        .stream()
+                                        .map(World::getName)
+                                        .map(world -> world + " 0 0 0")
+                                        .toList();
+            default -> List.of(value);
+        };
+        values.stream()
+              .filter(suggestion -> suggestion.toLowerCase(Locale.ROOT).startsWith(prefix))
+              .forEach(suggestions::add);
     }
 
-    /**
-     * Gets the {@link Info} annotation for this command.
-     * <br>
-     * This method will never return null as this annotation is required for the command to be registered.
-     *
-     * @return The {@link Info} annotation for this command.
-     */
+    private Optional<Object[]> parseArguments(final String[] args,
+                                              final SubcommandHandler handler,
+                                              final ContextProvider provider)
+    {
+        final Subcommand annotation = handler.annotation();
+        final Class<?>[] types = annotation.args();
+        if (types.length == 0 || !matchesLiterals(args, annotation))
+            return Optional.empty();
+
+        final Object[] parsed = new Object[types.length];
+        int cursor = 0;
+        for (int i = 0; i < types.length; i++)
+        {
+            final Class<?> type = wrapPrimitive(types[i]);
+            if (type == String.class)
+            {
+                if (i == types.length - 1)
+                {
+                    if (cursor >= args.length)
+                        return Optional.empty();
+                    parsed[i] = String.join(" ", Arrays.copyOfRange(args, cursor, args.length));
+                    cursor = args.length;
+                }
+                else
+                {
+                    if (cursor >= args.length)
+                        return Optional.empty();
+                    parsed[i] = args[cursor++];
+                }
+                continue;
+            }
+
+            if (type == Location.class)
+            {
+                if (args.length - cursor < 4)
+                    return Optional.empty();
+                final String location = String.join(" ", Arrays.copyOfRange(args, cursor, cursor + 4));
+                final Optional<?> result = provider.fromString(location, Location.class);
+                if (result.isEmpty())
+                    return Optional.empty();
+                parsed[i] = result.get();
+                cursor += 4;
+                continue;
+            }
+
+            if (cursor >= args.length)
+                return Optional.empty();
+            final Optional<?> result = provider.fromString(args[cursor++], type);
+            if (result.isEmpty())
+                return Optional.empty();
+            parsed[i] = result.get();
+        }
+        return cursor == args.length ? Optional.of(parsed) : Optional.empty();
+    }
+
+    private boolean matchesLiterals(final String[] args, final Subcommand annotation)
+    {
+        final int index = annotation.literalIndex();
+        if (index < 0)
+            return true;
+        if (index >= args.length)
+            return false;
+        return Arrays.stream(annotation.literals())
+                     .anyMatch(literal -> literal.equalsIgnoreCase(args[index]));
+    }
+
+    private void invoke(final Method method, final CommandSender sender, final Object[] arguments)
+    {
+        final Object[] invocationArguments = new Object[arguments.length + 1];
+        if (method.getParameterTypes()[0] == Player.class && !(sender instanceof Player))
+        {
+            sender.sendMessage(Component.text("This command can only be run by players."));
+            return;
+        }
+        invocationArguments[0] = sender;
+        System.arraycopy(arguments, 0, invocationArguments, 1, arguments.length);
+        try
+        {
+            method.invoke(this, invocationArguments);
+        }
+        catch (IllegalAccessException | InvocationTargetException exception)
+        {
+            final Throwable cause = exception instanceof InvocationTargetException invocation
+                ? invocation.getCause()
+                : exception;
+            plugin.getSLF4JLogger().error("Failed to execute /{} command handler {}",
+                                          info.name(), method.getName(), cause);
+            sender.sendMessage(Component.text("An error occurred while executing this command."));
+        }
+    }
+
+    private void sendUsage(final CommandSender sender)
+    {
+        sender.sendMessage(Component.text(info.usage().replace("<command>", info.name())));
+    }
+
+    private void validateHandler(final Method method, final Class<?>[] argumentTypes)
+    {
+        if (!Modifier.isPublic(method.getModifiers()))
+            throw new IllegalArgumentException("Command handler must be public: " + method);
+        if (method.getReturnType() != void.class)
+            throw new IllegalArgumentException("Command handler must return void: " + method);
+
+        final Class<?>[] parameterTypes = method.getParameterTypes();
+        if (parameterTypes.length != argumentTypes.length + 1
+            || (parameterTypes[0] != CommandSender.class && parameterTypes[0] != Player.class))
+        {
+            throw new IllegalArgumentException("Command handler must take a CommandSender or Player followed by its "
+                                               + "declared arguments: " + method);
+        }
+        for (int i = 0; i < argumentTypes.length; i++)
+        {
+            if (wrapPrimitive(parameterTypes[i + 1]) != wrapPrimitive(argumentTypes[i]))
+                throw new IllegalArgumentException("Handler parameter does not match @Subcommand args: " + method);
+        }
+    }
+
+    private void validateLiterals(final Subcommand annotation)
+    {
+        if (annotation.literalIndex() == -1 && annotation.literals().length == 0)
+            return;
+        if (annotation.literalIndex() < 0
+            || annotation.literalIndex() >= annotation.args().length
+            || annotation.args()[annotation.literalIndex()] != String.class
+            || annotation.literals().length == 0)
+        {
+            throw new IllegalArgumentException("@Subcommand literals require a String argument and a valid index: "
+                                               + getClass().getName());
+        }
+    }
+
+    private Class<?> wrapPrimitive(final Class<?> type)
+    {
+        if (!type.isPrimitive())
+            return type;
+        if (type == boolean.class)
+            return Boolean.class;
+        if (type == double.class)
+            return Double.class;
+        if (type == int.class)
+            return Integer.class;
+        if (type == long.class)
+            return Long.class;
+        if (type == float.class)
+            return Float.class;
+        if (type == short.class)
+            return Short.class;
+        if (type == byte.class)
+            return Byte.class;
+        if (type == char.class)
+            return Character.class;
+        return type;
+    }
+
+    private <A extends java.lang.annotation.Annotation> A requireAnnotation(final Class<A> annotation)
+    {
+        final A value = getClass().getAnnotation(annotation);
+        if (value == null)
+            throw new IllegalArgumentException(getClass().getName() + " is missing @" + annotation.getSimpleName());
+        return value;
+    }
+
     @NotNull
-    Info getInfo()
+    public final JavaPlugin getPlugin()
     {
-        return this.info;
+        return plugin;
     }
 
-    /**
-     * Gets the {@link Permissive} annotation for this command.
-     * <br>
-     * This method will never return null as this annotation is required for the command to be registered.
-     *
-     * @return The {@link Permissive} annotation for this command.
-     */
-    @NotNull
-    Permissive getPerms()
+    final Info getInfo()
     {
-        return this.perms;
+        return info;
     }
 
-    /**
-     * @return The plugin which owns this command.
-     */
-    @NotNull
-    public JavaPlugin getPlugin()
+    private record SubcommandHandler(Method method, Subcommand annotation)
     {
-        return this.plugin;
     }
 
-    /**
-     * @return A map of all subcommands and their related methods for this command.
-     */
-    @NotNull
-    Map<Subcommand, Method> getSubcommands()
+    private record ResolvedHandler(SubcommandHandler handler, Object[] arguments)
     {
-        return this.subcommands;
-    }
-
-    /**
-     * @return A set of all {@link Completion} annotations for this command.
-     */
-    @Nullable
-    Set<Completion> getCompletions()
-    {
-        return this.completions;
     }
 }

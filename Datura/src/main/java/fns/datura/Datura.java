@@ -23,7 +23,16 @@
 
 package fns.datura;
 
+import fns.datura.cmd.AdminChatCommand;
+import fns.datura.cmd.CageCommand;
+import fns.datura.cmd.ClearDropsCommand;
+import fns.datura.cmd.ClearEntitiesCommand;
+import fns.datura.cmd.CommandSpyCommand;
+import fns.datura.cmd.FuckoffCommand;
+import fns.datura.cmd.HaltCommand;
 import fns.datura.cmd.LockerCommand;
+import fns.datura.cmd.ManageUserCommand;
+import fns.datura.cmd.SmiteCommand;
 import fns.datura.features.CommandSpy;
 import fns.datura.features.Fuckoff;
 import fns.datura.punishment.Cager;
@@ -73,7 +82,16 @@ public class Datura extends JavaPlugin
         Bukkit.getPluginManager()
               .registerEvents(commandSpy, this);
 
-        new CommandHandler(this).registerCommands(LockerCommand.class);
+        new CommandHandler(this).registerCommands(AdminChatCommand.class,
+                                                  CageCommand.class,
+                                                  ClearDropsCommand.class,
+                                                  ClearEntitiesCommand.class,
+                                                  CommandSpyCommand.class,
+                                                  FuckoffCommand.class,
+                                                  HaltCommand.class,
+                                                  LockerCommand.class,
+                                                  ManageUserCommand.class,
+                                                  SmiteCommand.class);
 
         Registration.getModuleRegistry()
                     .addModule(this);

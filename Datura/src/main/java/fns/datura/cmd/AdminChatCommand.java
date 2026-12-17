@@ -36,7 +36,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 
-@Info(name = "")
+@Info(name = "adminchat", description = "Toggle admin chat or send a staff message.",
+    usage = "/adminchat [message]", aliases = {"ac"})
 @Permissive(perm = "")
 public class AdminChatCommand extends Commander
 {

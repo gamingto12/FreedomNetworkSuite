@@ -32,6 +32,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
 
 public class WhisperCommand implements BotCommand
 {
@@ -42,7 +43,7 @@ public class WhisperCommand implements BotCommand
     }
 
     @Override
-    public Mono<Void> handle(ChatInputInteractionEvent event)
+    public Mono<Void> handle(final ChatInputInteractionEvent event, final Scheduler serverScheduler)
     {
         final String player = event.getOption("player")
                                    .flatMap(ApplicationCommandInteractionOption::getValue)

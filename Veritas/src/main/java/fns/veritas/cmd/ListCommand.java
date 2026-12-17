@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Bukkit;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
 
 public class ListCommand implements BotCommand
 {
@@ -44,7 +45,7 @@ public class ListCommand implements BotCommand
     }
 
     @Override
-    public Mono<Void> handle(final ChatInputInteractionEvent event)
+    public Mono<Void> handle(final ChatInputInteractionEvent event, final Scheduler serverScheduler)
     {
         final boolean showStaff = event.getOption("staff")
                                        .flatMap(ApplicationCommandInteractionOption::getValue)

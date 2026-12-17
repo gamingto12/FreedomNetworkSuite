@@ -27,9 +27,11 @@ import fns.datura.Datura;
 import fns.patchwork.base.Shortcuts;
 import fns.patchwork.sql.SQL;
 import fns.patchwork.utils.logging.FNS4J;
+import org.bukkit.plugin.java.JavaPlugin;
 
-public class Tyr
+public class Tyr extends JavaPlugin
 {
+    @Override
     public void onEnable()
     {
         final SQL sql = Shortcuts.provideModule(Datura.class).getSQL();

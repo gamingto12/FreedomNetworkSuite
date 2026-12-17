@@ -111,7 +111,11 @@ public class AdminChatDisplay
                   if (player.hasPermission(ACPERM))
                   {
                       final Component formatted = Component.empty();
-                      formatted.append(getFormat(player).format(sender.getName(), Groups.fromSender(sender)))
+                      final AdminChatFormat playerFormat = getFormat(player);
+                      final AdminChatFormat format = playerFormat == null
+                          ? AdminChatFormat.DEFAULT
+                          : playerFormat;
+                      formatted.append(format.format(sender.getName(), Groups.fromSender(sender)))
                                .append(Component.space())
                                .append(message);
 
@@ -149,7 +153,7 @@ public class AdminChatDisplay
             {
                 final UserData data = Registration.getUserRegistry()
                                                .fromPlayer(player);
-                if (data.hasCustomACFormat())
+                if (data != null && data.hasCustomACFormat())
                 {
                     display.addPlayer(player, data.getCustomACFormat());
                 } else

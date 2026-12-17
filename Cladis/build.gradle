@@ -7,14 +7,11 @@ version = '1.0.0'
 
 repositories {
     mavenCentral()
-    maven {
-        url 'https://repo.networkmanager.xyz/repository/maven-public/'
-    }
 }
 
 dependencies {
     compileOnly project(":Patchwork")
-    compileOnly 'nl.chimpgamer.networkmanager:api:2.13.1'
+    compileOnly 'net.luckperms:api:5.4'
 
     testImplementation platform('org.junit:junit-bom:5.9.1')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -22,7 +19,8 @@ dependencies {
 
 bukkit {
     main = "fns.cladis.Cladis"
-    description = "FreedomNetworkSuite Optional NetworkManager Integration"
+    description = "FreedomNetworkSuite Optional LuckPerms Integration"
+    depend = ["Patchwork", "LuckPerms"]
 }
 
 test {
