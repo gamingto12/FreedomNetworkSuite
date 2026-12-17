@@ -24,30 +24,54 @@
 package fns.datura;
 
 import fns.datura.cmd.AdminChatCommand;
+import fns.datura.cmd.BanCommand;
 import fns.datura.cmd.CageCommand;
 import fns.datura.cmd.ClearDropsCommand;
 import fns.datura.cmd.ClearEntitiesCommand;
 import fns.datura.cmd.CommandSpyCommand;
 import fns.datura.cmd.FuckoffCommand;
 import fns.datura.cmd.HaltCommand;
+import fns.datura.cmd.KickCommand;
 import fns.datura.cmd.LockerCommand;
 import fns.datura.cmd.ManageUserCommand;
+import fns.datura.cmd.MuteCommand;
+import fns.datura.cmd.ReportCommand;
+import fns.datura.cmd.ReportsCommand;
 import fns.datura.cmd.SmiteCommand;
+import fns.datura.cmd.TempbanCommand;
+import fns.datura.cmd.TempmuteCommand;
+import fns.datura.cmd.UnbanCommand;
+import fns.datura.cmd.UnmuteCommand;
 import fns.datura.features.CommandSpy;
 import fns.datura.features.Fuckoff;
 import fns.datura.punishment.Cager;
 import fns.datura.punishment.Halter;
 import fns.datura.punishment.Locker;
+import fns.datura.punishment.PunishmentListener;
+import fns.datura.punishment.PunishmentManager;
+import fns.datura.report.ReportManager;
+import fns.datura.user.SimpleUserData;
 import fns.datura.sql.MySQL;
+import fns.datura.user.UserDataListener;
 import fns.patchwork.base.Registration;
 import fns.patchwork.command.CommandHandler;
+import fns.patchwork.config.ConfigType;
+import fns.patchwork.config.GenericConfig;
 import fns.patchwork.provider.SubscriptionProvider;
+import fns.patchwork.registry.ServiceTaskRegistry;
+import fns.patchwork.service.Service;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class Datura extends JavaPlugin
 {
-    private final MySQL sql = new MySQL("localhost", 3011, "master");
+    private MySQL sql;
+    private GenericConfig config;
 
     // Punishment
     private final Halter halter = new Halter();
@@ -56,10 +80,34 @@ public class Datura extends JavaPlugin
     private final CommandSpy commandSpy = new CommandSpy();
     private final Fuckoff fuckoff = new Fuckoff();
     private Cager cager;
+    private PunishmentManager punishmentManager;
+    private ReportManager reportManager;
 
     @Override
     public void onEnable()
     {
+        try
+        {
+            config = new GenericConfig(ConfigType.TOML, this, "database.toml");
+            sql = new MySQL(config.getString("database.host"),
+                            config.getInt("database.port"),
+                            config.getString("database.name"),
+                            config.getString("database.username"),
+                            config.getString("database.password"));
+            Registration.getConfigRegistry().register("datura.database", config);
+            Registration.getSQLRegistry().setSQL(sql);
+            initializeTables();
+            punishmentManager = new PunishmentManager(this);
+            punishmentManager.load().join();
+            reportManager = new ReportManager(this);
+        }
+        catch (IOException | RuntimeException exception)
+        {
+            getLogger().severe("Could not initialize Datura's database: " + exception.getMessage());
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
         cager = new Cager(this);
 
         Registration.getServiceTaskRegistry()
@@ -69,37 +117,130 @@ public class Datura extends JavaPlugin
         Registration.getServiceTaskRegistry()
                     .registerService(SubscriptionProvider.syncService(this, fuckoff));
 
-        getSQL().createTable("bans",
-                             "uuid VARCHAR(36) PRIMARY KEY",
-                             "name VARCHAR(16)",
-                             "issuer VARCHAR(16)",
-                             "reason VARCHAR(255)",
-                             "issued LONG",
-                             "duration LONG");
-
         Bukkit.getPluginManager()
               .registerEvents(halter, this);
         Bukkit.getPluginManager()
               .registerEvents(commandSpy, this);
+        Bukkit.getPluginManager()
+              .registerEvents(new UserDataListener(this), this);
+        Bukkit.getPluginManager()
+              .registerEvents(new PunishmentListener(this, punishmentManager), this);
 
         new CommandHandler(this).registerCommands(AdminChatCommand.class,
+                                                  BanCommand.class,
                                                   CageCommand.class,
                                                   ClearDropsCommand.class,
                                                   ClearEntitiesCommand.class,
                                                   CommandSpyCommand.class,
                                                   FuckoffCommand.class,
                                                   HaltCommand.class,
+                                                  KickCommand.class,
                                                   LockerCommand.class,
                                                   ManageUserCommand.class,
-                                                  SmiteCommand.class);
+                                                  MuteCommand.class,
+                                                  ReportCommand.class,
+                                                  ReportsCommand.class,
+                                                  SmiteCommand.class,
+                                                  TempbanCommand.class,
+                                                  TempmuteCommand.class,
+                                                  UnbanCommand.class,
+                                                  UnmuteCommand.class);
 
         Registration.getModuleRegistry()
                     .addModule(this);
     }
 
+    private void initializeTables()
+    {
+        getSQL().createTable("users",
+                             "uuid VARCHAR(36) NOT NULL PRIMARY KEY",
+                             "username VARCHAR(16) NOT NULL",
+                             "player_group VARCHAR(64) NULL",
+                             "playtime BIGINT NOT NULL DEFAULT 0",
+                             "can_interact BOOLEAN NOT NULL DEFAULT TRUE",
+                             "balance BIGINT NOT NULL DEFAULT 0",
+                             "transactions_frozen BOOLEAN NOT NULL DEFAULT FALSE",
+                             "custom_ac_format TEXT NOT NULL")
+                .join();
+        getSQL().createTable("bans",
+                             "uuid VARCHAR(36) NOT NULL PRIMARY KEY",
+                             "name VARCHAR(16)",
+                             "issuer VARCHAR(16)",
+                             "reason VARCHAR(255)",
+                             "issued BIGINT",
+                             "duration BIGINT")
+                .join();
+        getSQL().createTable("mutes",
+                             "uuid VARCHAR(36) NOT NULL PRIMARY KEY",
+                             "name VARCHAR(16)",
+                             "issuer VARCHAR(16)",
+                             "reason VARCHAR(255)",
+                             "issued BIGINT",
+                             "duration BIGINT")
+                .join();
+        getSQL().createTable("reports",
+                             "id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY",
+                             "reporter_uuid VARCHAR(36) NOT NULL",
+                             "reporter_name VARCHAR(16) NOT NULL",
+                             "target_uuid VARCHAR(36) NOT NULL",
+                             "target_name VARCHAR(16) NOT NULL",
+                             "reason TEXT NOT NULL",
+                             "created BIGINT NOT NULL",
+                             "status VARCHAR(16) NOT NULL DEFAULT 'OPEN'",
+                             "handled_by VARCHAR(16) NULL",
+                             "resolution TEXT NULL",
+                             "resolved BIGINT NULL",
+                             "INDEX reports_status_created_idx (status, created)")
+                .join();
+    }
+
     public MySQL getSQL()
     {
         return sql;
+    }
+
+    @Override
+    public void onDisable()
+    {
+        final var serviceRegistry = Registration.getServiceTaskRegistry();
+        unregisterService(serviceRegistry, Locker.class);
+        unregisterService(serviceRegistry, Cager.class);
+        unregisterService(serviceRegistry, Fuckoff.class);
+
+        final var users = new HashMap<>(Registration.getUserRegistry().getUserDataMap());
+        final var saves = new ArrayList<CompletableFuture<Boolean>>();
+        users.forEach((user, data) -> {
+            if (data instanceof SimpleUserData userData)
+            {
+                if (sql != null)
+                    saves.add(userData.save());
+                userData.unregister();
+            }
+        });
+        try
+        {
+            CompletableFuture.allOf(saves.toArray(CompletableFuture[]::new))
+                .orTimeout(5, TimeUnit.SECONDS)
+                .join();
+        }
+        catch (RuntimeException exception)
+        {
+            getLogger().severe("Timed out or failed while saving user data during shutdown: "
+                + exception.getMessage());
+        }
+        Registration.getModuleRegistry().removeModule(this);
+        Registration.getConfigRegistry().unregister("datura.database");
+        Registration.getSQLRegistry().setSQL(null);
+    }
+
+    private static void unregisterService(final ServiceTaskRegistry registry,
+                                          final Class<? extends Service> serviceClass)
+    {
+        if (registry.getService(serviceClass) != null)
+        {
+            registry.stopService(serviceClass);
+            registry.unregisterService(serviceClass);
+        }
     }
 
     public Halter getHalter()
@@ -115,6 +256,16 @@ public class Datura extends JavaPlugin
     public Cager getCager()
     {
         return cager;
+    }
+
+    public PunishmentManager getPunishmentManager()
+    {
+        return punishmentManager;
+    }
+
+    public ReportManager getReportManager()
+    {
+        return reportManager;
     }
 
     public CommandSpy getCommandSpy()

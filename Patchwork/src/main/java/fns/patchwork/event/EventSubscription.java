@@ -25,6 +25,13 @@ package fns.patchwork.event;
 
 public record EventSubscription<T extends FEvent>(T event, Callback<T> callback)
 {
+    @SuppressWarnings("unchecked")
+    void dispatch(final FEvent postedEvent)
+    {
+        if (!event.getEventClass().isInstance(postedEvent))
+            throw new IllegalArgumentException("Posted event does not match the subscription type.");
+        callback.call((T) postedEvent);
+    }
 
     public boolean cancel()
     {

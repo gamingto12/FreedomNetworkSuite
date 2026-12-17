@@ -82,7 +82,7 @@ public class DeopCommand extends Commander
             return;
         }
 
-        luckPerms.respondWhenComplete(luckPerms.removeGroup(playerUUID, opGroup), sender, () -> {
+        luckPerms.respondWhenComplete(luckPerms.setPseudoOp(playerUUID, false), sender, () -> {
             sender.sendPlainMessage("Player deopped.");
             player.sendPlainMessage("You have been deopped!");
         });

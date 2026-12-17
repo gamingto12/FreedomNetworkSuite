@@ -1,28 +1,6 @@
-/*
- * This file is part of FreedomNetworkSuite - https://github.com/SimplexDevelopment/FreedomNetworkSuite
- * Copyright (C) 2023 Simplex Development and contributors
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in all
- * copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
-
 package fns.datura.user;
 
+import fns.datura.Datura;
 import fns.datura.event.UserDataUpdateEvent;
 import fns.datura.perms.FreedomUser;
 import fns.patchwork.base.Patchwork;
@@ -31,10 +9,12 @@ import fns.patchwork.base.Shortcuts;
 import fns.patchwork.display.adminchat.AdminChatFormat;
 import fns.patchwork.permissible.Group;
 import fns.patchwork.sql.SQL;
+import fns.patchwork.sql.SQLResult;
 import fns.patchwork.user.User;
 import fns.patchwork.user.UserData;
 import fns.patchwork.utils.logging.FNS4J;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -47,98 +27,116 @@ public class SimpleUserData implements UserData
     private final String username;
     private final User user;
     private final UserDataUpdateEvent event = new UserDataUpdateEvent(this);
+    private final AtomicLong balance;
+    private String groupName;
     private Group group;
     private long playtime;
     private boolean canInteract;
-    private AtomicLong balance;
     private boolean transactionsFrozen;
-    private boolean hasCustomACFormat = false;
+    private boolean hasCustomACFormat;
     private String customACFormat;
+    private CompletableFuture<Boolean> pendingSave = CompletableFuture.completedFuture(true);
 
     public SimpleUserData(final Player player)
     {
-        this.uuid = player.getUniqueId();
-        this.username = player.getName();
-        this.user = new FreedomUser(player);
-
-        Shortcuts.provideModule(Patchwork.class)
-                 .getEventBus()
-                 .addEvent(event);
+        this(player, player.getName(), null, 0L, true, 0L, false, AdminChatFormat.DEFAULT.serialize(), null);
     }
 
-    private SimpleUserData(
-        final UUID uuid,
-        final String username,
-        final User user,
-        final Group group,
-        final long playtime,
-        final boolean canInteract,
-        final long balance,
-        final boolean transactionsFrozen)
+    private SimpleUserData(final Player player, final String username, final Group group, final long playtime,
+                           final boolean canInteract, final long balance, final boolean transactionsFrozen,
+                           final String customACFormat, final String groupName)
     {
-        this.uuid = uuid;
+        this.uuid = player.getUniqueId();
         this.username = username;
-        this.user = user;
         this.group = group;
+        this.groupName = groupName;
         this.playtime = playtime;
         this.canInteract = canInteract;
         this.balance = new AtomicLong(balance);
         this.transactionsFrozen = transactionsFrozen;
-        this.customACFormat = AdminChatFormat.DEFAULT.serialize();
+        setCustomACFormatValue(customACFormat);
+        this.user = new FreedomUser(player, this);
+
+        Shortcuts.provideModule(Patchwork.class).getEventBus().addEvent(event);
+        Registration.getUserRegistry().registerUserData(user, this);
     }
 
     public static SimpleUserData fromSQL(final SQL sql, final String uuid)
     {
-        return sql.executeQuery("SELECT * FROM users WHERE UUID = ?", uuid)
-                  .thenApplyAsync(result ->
-                                  {
+        final UUID parsedUUID = UUID.fromString(uuid);
+        final Player player = Bukkit.getPlayer(parsedUUID);
+        if (player == null)
+            throw new IllegalStateException("Cannot load user data for an offline player.");
 
-                                      if (result.hasNext())
-                                      {
-                                          final String g = result.getString("group");
+        final SQLResult result = sql.executeQuery("SELECT * FROM users WHERE uuid = ?", uuid).join();
+        if (!result.hasNext())
+        {
+            final SimpleUserData data = new SimpleUserData(player);
+            data.save();
+            return data;
+        }
 
-                                          final UUID u = UUID.fromString(uuid);
-                                          final String username = result.getString("username");
+        final String storedGroupName = result.getString("player_group");
+        final Group group = storedGroupName == null
+            ? null
+            : Registration.getGroupRegistry().getGroup(storedGroupName);
+        final Object customFormatValue = result.getValue(1, "custom_ac_format");
+        final String customFormat = customFormatValue instanceof String value
+            ? value
+            : AdminChatFormat.DEFAULT.serialize();
 
-                                          final Player player = Bukkit.getPlayer(u);
+        return new SimpleUserData(player,
+                                   player.getName(),
+                                   group,
+                                   result.getLong("playtime"),
+                                   result.getBoolean("can_interact"),
+                                   result.getLong("balance"),
+                                   result.getBoolean("transactions_frozen"),
+                                   customFormat,
+                                   storedGroupName);
+    }
 
-                                          if (player == null)
-                                              throw new IllegalStateException(
-                                                  "Player should be online but they are not!");
+    public synchronized CompletableFuture<Boolean> save()
+    {
+        final SQL sql = Shortcuts.provideModule(Datura.class).getSQL();
+        final Object[] values = {
+            uuid.toString(), username, groupName, playtime, canInteract, balance.get(), transactionsFrozen,
+            customACFormat
+        };
+        pendingSave = pendingSave.handle((ignored, failure) -> true)
+            .thenCompose(ignored -> sql.executeUpdate("""
+            INSERT INTO users
+                (uuid, username, player_group, playtime, can_interact, balance, transactions_frozen, custom_ac_format)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                username = VALUES(username),
+                player_group = VALUES(player_group),
+                playtime = VALUES(playtime),
+                can_interact = VALUES(can_interact),
+                balance = VALUES(balance),
+                transactions_frozen = VALUES(transactions_frozen),
+                custom_ac_format = VALUES(custom_ac_format)
+            """, values).thenApply(updatedRows -> true))
+            .whenComplete((ignored, failure) -> {
+                if (failure != null)
+                {
+                    FNS4J.getLogger("Datura").error("Could not save user data for " + uuid + ".");
+                    FNS4J.getLogger("Datura").error(failure);
+                }
+            });
+        return pendingSave;
+    }
 
-                                          final User user = new FreedomUser(player);
-                                          final Group group = Registration
-                                              .getGroupRegistry()
-                                              .getGroup(g);
+    public void unregister()
+    {
+        Shortcuts.provideModule(Patchwork.class).getEventBus().removeEvent(event);
+        Registration.getUserRegistry().unregisterUserData(user);
+    }
 
-                                          final long playtime = result.getLong("playtime");
-                                          final boolean canInteract = result.getBoolean("canInteract");
-                                          final long balance = result.getLong("balance");
-                                          final boolean transactionsFrozen = result.getBoolean("transactionsFrozen");
-
-                                          return new SimpleUserData(u, username, user, group, playtime,
-                                                                    canInteract, balance, transactionsFrozen);
-                                      }
-                                      else
-                                      {
-                                          final String sb = "An error occurred while trying to retrieve user data for" +
-                                                            " UUID " +
-                                                            uuid +
-                                                            " from the database.";
-
-                                          FNS4J.getLogger("Datura")
-                                               .error(sb);
-                                      }
-
-                                      final Player player = Bukkit.getPlayer(UUID.fromString(uuid));
-                                      if (player == null)
-                                          throw new IllegalStateException("Player should be online but they are not!");
-
-                                      return new SimpleUserData(player);
-                                  }, Shortcuts.provideModule(Patchwork.class)
-                                              .getExecutor()
-                                              .getAsync())
-                  .join();
+    private void changed()
+    {
+        event.ping();
+        save();
     }
 
     @Override
@@ -168,8 +166,11 @@ public class SimpleUserData implements UserData
     @Override
     public void setGroup(@Nullable final Group group)
     {
-        event.ping();
         this.group = group;
+        this.groupName = group == null
+            ? null
+            : fns.patchwork.kyori.PlainTextWrapper.toPlainText(group.getName());
+        changed();
     }
 
     @Override
@@ -181,22 +182,22 @@ public class SimpleUserData implements UserData
     @Override
     public void setPlaytime(final long playtime)
     {
-        event.ping();
         this.playtime = playtime;
+        changed();
     }
 
     @Override
     public void addPlaytime(final long playtime)
     {
-        event.ping();
         this.playtime += playtime;
+        changed();
     }
 
     @Override
     public void resetPlaytime()
     {
-        event.ping();
         this.playtime = 0L;
+        changed();
     }
 
     @Override
@@ -208,8 +209,8 @@ public class SimpleUserData implements UserData
     @Override
     public void setInteractionState(final boolean canInteract)
     {
-        event.ping();
         this.canInteract = canInteract;
+        changed();
     }
 
     @Override
@@ -228,18 +229,23 @@ public class SimpleUserData implements UserData
     public void setBalance(final long newBalance)
     {
         balance.set(newBalance);
+        changed();
     }
 
     @Override
     public long addToBalance(final long amount)
     {
-        return balance.addAndGet(amount);
+        final long newBalance = balance.addAndGet(amount);
+        changed();
+        return newBalance;
     }
 
     @Override
     public long removeFromBalance(final long amount)
     {
-        return balance.addAndGet(-amount);
+        final long newBalance = balance.addAndGet(-amount);
+        changed();
+        return newBalance;
     }
 
     @Override
@@ -257,7 +263,13 @@ public class SimpleUserData implements UserData
     @Override
     public void setCustomACFormat(final String format)
     {
-        this.hasCustomACFormat = format.equals(AdminChatFormat.DEFAULT.serialize());
+        setCustomACFormatValue(format);
+        changed();
+    }
+
+    private void setCustomACFormatValue(final String format)
+    {
         this.customACFormat = format;
+        this.hasCustomACFormat = !format.equals(AdminChatFormat.DEFAULT.serialize());
     }
 }

@@ -41,6 +41,7 @@ public abstract class FEvent
     public void reset()
     {
         this.triggered = false;
+        this.isCancelled = false;
     }
 
     boolean shouldCall()

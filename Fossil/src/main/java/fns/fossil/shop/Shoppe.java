@@ -23,6 +23,54 @@
 
 package fns.fossil.shop;
 
+import fns.fossil.Fossil;
+import fns.fossil.trail.types.BasicTrail;
+import fns.fossil.trail.types.FlameTrail;
+import fns.fossil.trail.types.HeartTrail;
+import fns.fossil.trail.types.RainbowTrail;
+import fns.fossil.trail.types.StrobeTrail;
+import fns.patchwork.base.Registration;
+import fns.patchwork.user.UserData;
+import java.util.Locale;
+import org.bukkit.Color;
+import org.bukkit.entity.Player;
+
 public class Shoppe
 {
+    public static final long TRAIL_PRICE = 100L;
+
+    private final Fossil plugin;
+
+    public Shoppe(final Fossil plugin)
+    {
+        this.plugin = plugin;
+    }
+
+    public String buyTrail(final Player player, final String trailName)
+    {
+        final UserData data = Registration.getUserRegistry().fromPlayer(player);
+        if (data == null)
+            return "Your player data is not ready yet.";
+        if (data.areTransactionsFrozen())
+            return "Your transactions are currently frozen.";
+        if (data.getBalance() < TRAIL_PRICE)
+            return "You need " + TRAIL_PRICE + " coins to buy a trail.";
+
+        final var trail = switch (trailName.toLowerCase(Locale.ROOT))
+        {
+            case "basic" -> new BasicTrail(player);
+            case "flame" -> new FlameTrail(player);
+            case "heart" -> new HeartTrail(player);
+            case "rainbow" -> new RainbowTrail(player);
+            case "strobe" -> new StrobeTrail(player, Color.AQUA, Color.FUCHSIA);
+            default -> null;
+        };
+        if (trail == null)
+            return "Available trails: basic, flame, heart, rainbow, strobe.";
+
+        data.removeFromBalance(TRAIL_PRICE);
+        plugin.getTrailer().addTrail(trail);
+        return "Purchased and equipped the " + trailName.toLowerCase(Locale.ROOT) + " trail for "
+            + TRAIL_PRICE + " coins.";
+    }
 }

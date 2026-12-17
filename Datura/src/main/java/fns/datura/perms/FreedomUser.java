@@ -23,10 +23,7 @@
 
 package fns.datura.perms;
 
-import fns.datura.Datura;
-import fns.datura.user.SimpleUserData;
 import fns.patchwork.base.Patchwork;
-import fns.patchwork.base.Registration;
 import fns.patchwork.base.Shortcuts;
 import fns.patchwork.permissible.Node;
 import fns.patchwork.user.User;
@@ -60,26 +57,12 @@ public class FreedomUser implements User
     private static final String NOT_ONLINE = "Player is not online";
     private final UserData userData;
 
-    public FreedomUser(final Player player)
+    public FreedomUser(final Player player, final UserData userData)
     {
         this.uuid = player.getUniqueId();
         this.permissions = new HashSet<>();
         this.displayName = player.displayName();
-
-        final Datura datura = Shortcuts.provideModule(Datura.class);
-
-        UserData data = SimpleUserData.fromSQL(datura.getSQL(), uuid.toString());
-
-        if (data == null)
-        {
-            data = new SimpleUserData(player);
-        }
-
-        this.userData = data;
-
-        Registration
-                 .getUserRegistry()
-                 .registerUserData(this, userData);
+        this.userData = userData;
     }
 
     @Override

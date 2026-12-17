@@ -24,18 +24,19 @@
 package fns.patchwork.event;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 class SubscriptionBox<T extends FEvent>
 {
-    private final List<EventSubscription<T>> subscriptions;
+    private final List<EventSubscription<? extends T>> subscriptions;
 
     public SubscriptionBox()
     {
         this.subscriptions = new ArrayList<>();
     }
 
-    public void addSubscription(final EventSubscription<T> subscription)
+    public void addSubscription(final EventSubscription<? extends T> subscription)
     {
         subscriptions.add(subscription);
     }
@@ -45,17 +46,36 @@ class SubscriptionBox<T extends FEvent>
         subscriptions.remove(subscription);
     }
 
-    public void tick()
+    public void tick(final Collection<? extends T> events)
     {
-        subscriptions.forEach(s ->
+        final List<EventSubscription<? extends T>> snapshot = List.copyOf(subscriptions);
+        for (final T event : List.copyOf(events))
         {
-            if (!s.event()
-                  .shouldCall()) return;
+            if (!event.shouldCall())
+                continue;
 
-            s.callback()
-             .call(s.event());
-            s.event()
-             .reset();
-        });
+            try
+            {
+                for (final EventSubscription<? extends T> subscription : snapshot)
+                {
+                    if (subscription.event().getEventClass().isInstance(event))
+                        subscription.dispatch(event);
+                }
+            }
+            finally
+            {
+                event.reset();
+            }
+        }
+    }
+
+    public void dispatch(final T event)
+    {
+        final List<EventSubscription<? extends T>> snapshot = List.copyOf(subscriptions);
+        for (final EventSubscription<? extends T> subscription : snapshot)
+        {
+            if (subscription.event().getEventClass().isInstance(event))
+                subscription.dispatch(event);
+        }
     }
 }

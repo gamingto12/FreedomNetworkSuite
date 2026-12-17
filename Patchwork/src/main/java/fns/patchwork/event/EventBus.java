@@ -26,6 +26,7 @@ package fns.patchwork.event;
 import fns.patchwork.provider.Context;
 import fns.patchwork.base.Patchwork;
 import fns.patchwork.service.Service;
+import java.util.Objects;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -33,7 +34,7 @@ public class EventBus extends Service
 {
     private final Patchwork plugin;
     private final Set<FEvent> eventSet = new HashSet<>();
-    private final SubscriptionBox<?> runningSubscriptions = new SubscriptionBox<>();
+    private final SubscriptionBox<FEvent> runningSubscriptions = new SubscriptionBox<>();
 
     public EventBus(final Patchwork plugin)
     {
@@ -43,7 +44,12 @@ public class EventBus extends Service
 
     public void addEvent(final FEvent event)
     {
-        eventSet.add(event);
+        eventSet.add(Objects.requireNonNull(event, "event"));
+    }
+
+    public void removeEvent(final FEvent event)
+    {
+        eventSet.remove(event);
     }
 
     public <T extends FEvent> T getEvent(final Class<T> eventClass)
@@ -71,7 +77,14 @@ public class EventBus extends Service
             throw new IllegalArgumentException("Event class " + eventClass.getName() + " is not registered.");
         }
 
-        return new EventSubscription<>(eventContext.get(), callback);
+        final EventSubscription<T> subscription = new EventSubscription<>(eventContext.get(), callback);
+        runningSubscriptions.addSubscription(subscription);
+        return subscription;
+    }
+
+    public <T extends FEvent> void post(final T event)
+    {
+        runningSubscriptions.dispatch(Objects.requireNonNull(event, "event"));
     }
 
     public void unsubscribe(final EventSubscription<?> subscription)
@@ -87,6 +100,6 @@ public class EventBus extends Service
     @Override
     public void tick()
     {
-        runningSubscriptions.tick();
+        runningSubscriptions.tick(eventSet);
     }
 }

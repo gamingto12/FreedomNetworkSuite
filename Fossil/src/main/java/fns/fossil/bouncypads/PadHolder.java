@@ -23,13 +23,11 @@
 
 package fns.fossil.bouncypads;
 
-import fns.fossil.Fossil;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import fns.patchwork.base.Shortcuts;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Tag;
@@ -38,6 +36,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -53,10 +52,10 @@ public class PadHolder implements Listener
     /**
      * Creates a new pad holder.
      */
-    public PadHolder()
+    public PadHolder(final Plugin plugin)
     {
         Bukkit.getPluginManager()
-              .registerEvents(this, Shortcuts.provideModule(Fossil.class));
+              .registerEvents(this, plugin);
     }
 
     /**

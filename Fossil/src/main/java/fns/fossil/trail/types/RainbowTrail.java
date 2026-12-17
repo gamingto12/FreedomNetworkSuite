@@ -35,7 +35,7 @@ public final class RainbowTrail extends SimpleTrail
 {
     private Iterator<Color> currentColor;
 
-    protected RainbowTrail(final Player player)
+    public RainbowTrail(final Player player)
     {
         super(player, TrailType.DEFAULT);
         setColors(InterpolationUtils.rainbow(40 % 7));

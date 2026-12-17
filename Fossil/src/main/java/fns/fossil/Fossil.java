@@ -24,7 +24,12 @@
 package fns.fossil;
 
 import fns.fossil.cmd.CakeCommand;
+import fns.fossil.cmd.JumpPadCommand;
+import fns.fossil.cmd.ShopCommand;
+import fns.fossil.cmd.TrailCommand;
+import fns.fossil.bouncypads.PadHolder;
 import fns.fossil.reactions.ReactionSystem;
+import fns.fossil.shop.Shoppe;
 import fns.fossil.trail.Trailer;
 import fns.patchwork.base.Registration;
 import fns.patchwork.command.CommandHandler;
@@ -34,17 +39,54 @@ import org.bukkit.plugin.java.JavaPlugin;
 public class Fossil extends JavaPlugin
 {
     private final Trailer trailer = new Trailer();
+    private PadHolder padHolder;
+    private Shoppe shop;
 
     @Override
     public void onEnable()
     {
+        padHolder = new PadHolder(this);
+        shop = new Shoppe(this);
+
         Registration.getServiceTaskRegistry()
                     .registerService(
                         SubscriptionProvider.syncService(this, trailer));
 
-        new CommandHandler(this).registerCommands(CakeCommand.class);
+        new CommandHandler(this).registerCommands(CakeCommand.class,
+                                                  JumpPadCommand.class,
+                                                  ShopCommand.class,
+                                                  TrailCommand.class);
 
         Registration.getModuleRegistry()
                     .addModule(this);
+
+        ReactionSystem.start(this);
+    }
+
+    @Override
+    public void onDisable()
+    {
+        final var serviceRegistry = Registration.getServiceTaskRegistry();
+        if (serviceRegistry.getService(Trailer.class) != null)
+        {
+            serviceRegistry.stopService(Trailer.class);
+            serviceRegistry.unregisterService(Trailer.class);
+        }
+        Registration.getModuleRegistry().removeModule(this);
+    }
+
+    public Trailer getTrailer()
+    {
+        return trailer;
+    }
+
+    public PadHolder getPadHolder()
+    {
+        return padHolder;
+    }
+
+    public Shoppe getShop()
+    {
+        return shop;
     }
 }

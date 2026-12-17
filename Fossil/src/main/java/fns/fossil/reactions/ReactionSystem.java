@@ -1,59 +1,109 @@
-/*
- * This file is part of FreedomNetworkSuite - https://github.com/SimplexDevelopment/FreedomNetworkSuite
- * Copyright (C) 2023 Simplex Development and contributors
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in all
- * copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
- */
-
 package fns.fossil.reactions;
 
 import fns.fossil.Fossil;
 import fns.patchwork.base.Registration;
-import fns.patchwork.base.Shortcuts;
-import fns.patchwork.provider.SubscriptionProvider;
-import fns.patchwork.service.Task;
-import fns.patchwork.service.TaskSubscription;
+import fns.patchwork.user.User;
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicBoolean;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.scheduler.BukkitTask;
 
-public class ReactionSystem
+public final class ReactionSystem implements Listener
 {
-    public static void startCopyCat()
-    {
-        final Fossil fossil = Shortcuts.provideModule(Fossil.class);
-        final TaskSubscription<CopyCatReaction> subscription =
-            SubscriptionProvider.runSyncTask(fossil, new CopyCatReaction(25L));
+    private static final long START_INTERVAL_TICKS = Duration.ofMinutes(15).toSeconds() * 20L;
 
-        Registration.getServiceTaskRegistry().registerTask(subscription);
-        Registration.getServiceTaskRegistry().startTask(CopyCatReaction.class);
+    private final Fossil plugin;
+    private volatile CopyCatReaction activeReaction;
+    private volatile AtomicBoolean reactionClaimed;
+    private BukkitTask timerTask;
+
+    private ReactionSystem(final Fossil plugin)
+    {
+        this.plugin = plugin;
     }
 
-    private static final class SystemTask extends Task
+    public static void start(final Fossil plugin)
     {
-        private SystemTask()
-        {
-            super("sys-task", 0L, Duration.ofMinutes(15L));
-        }
+        final ReactionSystem system = new ReactionSystem(plugin);
+        Bukkit.getPluginManager().registerEvents(system, plugin);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, system::startCopyCat, 0L, START_INTERVAL_TICKS);
+    }
 
-        @Override
-        public void run()
+    private void startCopyCat()
+    {
+        stopActiveReaction();
+
+        final CopyCatReaction reaction = new CopyCatReaction(25L);
+        reactionClaimed = new AtomicBoolean();
+        activeReaction = reaction;
+        Bukkit.getOnlinePlayers().forEach(reaction::display);
+        Bukkit.broadcast(Component.text("Copy the code shown in the boss bar to earn "
+            + reaction.getReward() + " coins."));
+
+        timerTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            if (activeReaction != reaction)
+                return;
+            if (reaction.isComplete())
+            {
+                stopActiveReaction();
+                Bukkit.broadcast(Component.text("The chat reaction has expired."));
+                return;
+            }
+            reaction.runTimer();
+            if (reaction.isComplete())
+            {
+                stopActiveReaction();
+                Bukkit.broadcast(Component.text("The chat reaction has expired."));
+            }
+        }, 0L, 20L);
+    }
+
+    @EventHandler
+    public void onPlayerChat(final AsyncChatEvent event)
+    {
+        final CopyCatReaction reaction = activeReaction;
+        final AtomicBoolean claimed = reactionClaimed;
+        if (reaction == null || claimed == null || claimed.get()
+            || !PlainTextComponentSerializer.plainText().serialize(event.message())
+                .equals(PlainTextComponentSerializer.plainText().serialize(reaction.getReactionMessage())))
+            return;
+
+        if (!claimed.compareAndSet(false, true))
+            return;
+
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (activeReaction != reaction)
+                return;
+            final User user = Registration.getUserRegistry().getUser(event.getPlayer());
+            if (user == null)
+            {
+                claimed.set(false);
+                return;
+            }
+
+            reaction.onReact(user);
+            Bukkit.broadcast(Component.text(event.getPlayer().getName() + " won the chat reaction and earned "
+                + reaction.getReward() + " coins."));
+            stopActiveReaction();
+        });
+    }
+
+    private void stopActiveReaction()
+    {
+        if (timerTask != null)
         {
-            ReactionSystem.startCopyCat();
+            timerTask.cancel();
+            timerTask = null;
+        }
+        if (activeReaction != null)
+        {
+            Bukkit.getOnlinePlayers().forEach(activeReaction::hide);
+            activeReaction = null;
         }
     }
 }

@@ -24,18 +24,17 @@
 package fns.patchwork.sql;
 
 import fns.patchwork.utils.container.Pair;
-import fns.patchwork.utils.logging.FNS4J;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
 public class SQLResult
 {
-    private final Map<Integer, Map<String, Object>> resultMap = new HashMap<>();
+    private final Map<Integer, Map<String, Object>> resultMap = new LinkedHashMap<>();
 
     /**
      * This constructor will create a new SQLResult object from the specified ResultSet.
@@ -57,7 +56,7 @@ public class SQLResult
             while (resultSet.next())
             {
                 rowIndex++;
-                final Map<String, Object> rowMap = new HashMap<>();
+                final Map<String, Object> rowMap = new LinkedHashMap<>();
 
                 for (int columnIndex = 1; columnIndex <= columnCount; columnIndex++)
                 {
@@ -71,7 +70,7 @@ public class SQLResult
         }
         catch (SQLException ex)
         {
-            FNS4J.getLogger("Tyr").error(ex.getMessage());
+            throw new IllegalStateException("Could not read the SQL result set.", ex);
         }
     }
 
@@ -93,7 +92,10 @@ public class SQLResult
      */
     public Map<String, Object> getRow(final int rowIndex)
     {
-        return resultMap.get(rowIndex);
+        final Map<String, Object> row = resultMap.get(rowIndex);
+        if (row == null)
+            throw new IllegalArgumentException("No result row " + rowIndex + ".");
+        return row;
     }
 
     /**
@@ -105,7 +107,10 @@ public class SQLResult
      */
     public Object getValue(final int rowIndex, final String columnName)
     {
-        return resultMap.get(rowIndex).get(columnName);
+        final Map<String, Object> row = getRow(rowIndex);
+        if (!row.containsKey(columnName))
+            throw new IllegalArgumentException("No result column named " + columnName + ".");
+        return row.get(columnName);
     }
 
     /**
@@ -115,8 +120,7 @@ public class SQLResult
      */
     public Pair<String, Object> getFirst()
     {
-        return new Pair<>(resultMap.get(1).entrySet().iterator().next().getKey(),
-                          resultMap.get(1).entrySet().iterator().next().getValue());
+        return getFirst(1);
     }
 
     /**
@@ -127,8 +131,9 @@ public class SQLResult
      */
     public Pair<String, Object> getFirst(final int rowIndex)
     {
-        return new Pair<>(resultMap.get(rowIndex).entrySet().iterator().next().getKey(),
-                          resultMap.get(rowIndex).entrySet().iterator().next().getValue());
+        final Map.Entry<String, Object> first = getRow(rowIndex).entrySet().stream().findFirst()
+            .orElseThrow(() -> new IllegalArgumentException("Result row has no columns."));
+        return new Pair<>(first.getKey(), first.getValue());
     }
 
     /**
@@ -138,8 +143,7 @@ public class SQLResult
      */
     public Pair<String, Object> getLast()
     {
-        return new Pair<>(resultMap.get(1).entrySet().iterator().next().getKey(),
-                          resultMap.get(1).entrySet().iterator().next().getValue());
+        return getLast(1);
     }
 
     /**
@@ -150,8 +154,14 @@ public class SQLResult
      */
     public Pair<String, Object> getLast(final int rowIndex)
     {
-        return new Pair<>(resultMap.get(rowIndex).entrySet().iterator().next().getKey(),
-                          resultMap.get(rowIndex).entrySet().iterator().next().getValue());
+        final Map<String, Object> row = getRow(rowIndex);
+        if (row.isEmpty())
+            throw new IllegalArgumentException("Result row has no columns.");
+        final var iterator = row.entrySet().iterator();
+        Map.Entry<String, Object> entry = iterator.next();
+        while (iterator.hasNext())
+            entry = iterator.next();
+        return new Pair<>(entry.getKey(), entry.getValue());
     }
 
     /**
@@ -167,12 +177,14 @@ public class SQLResult
      */
     public <T> T autoCast(final int rowIndex, final String columnName, final Class<T> clazz)
     {
-        final Object value = resultMap.get(rowIndex).get(columnName);
+        final Object value = getValue(rowIndex, columnName);
 
+        if (value == null)
+            return null;
         if (!clazz.isInstance(value))
             throw new ClassCastException("Cannot cast " + value.getClass().getName() + " to " + clazz.getName());
 
-        return clazz.cast(resultMap.get(rowIndex).get(columnName));
+        return clazz.cast(value);
     }
 
     /**
@@ -181,7 +193,7 @@ public class SQLResult
      */
     public Set<String> getColumnNames(final int rowIndex)
     {
-        return resultMap.get(rowIndex).keySet();
+        return getRow(rowIndex).keySet();
     }
 
     /**
@@ -189,7 +201,7 @@ public class SQLResult
      */
     public Set<String> getColumnNames()
     {
-        return resultMap.get(1).keySet();
+        return resultMap.containsKey(1) ? getRow(1).keySet() : Set.of();
     }
 
     /**
@@ -239,7 +251,7 @@ public class SQLResult
      */
     public int columnCount(final int rowIndex)
     {
-        return this.resultMap.get(rowIndex).size();
+        return getRow(rowIndex).size();
     }
 
     /**

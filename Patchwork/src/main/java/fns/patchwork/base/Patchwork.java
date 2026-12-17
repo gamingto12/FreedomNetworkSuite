@@ -30,7 +30,6 @@ import fns.patchwork.provider.SubscriptionProvider;
 import fns.patchwork.registry.ServiceTaskRegistry;
 import fns.patchwork.service.Service;
 import fns.patchwork.utils.logging.FNS4J;
-import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -65,7 +64,7 @@ public class Patchwork extends JavaPlugin
         acdisplay = new AdminChatDisplay(this);
 
         Registration.getServiceTaskRegistry()
-                    .registerService(SubscriptionProvider.asyncService(this, eventBus));
+                    .registerService(SubscriptionProvider.syncService(this, eventBus));
 
         Registration.getServiceTaskRegistry()
                     .registerService(SubscriptionProvider.syncService(this, runner));
@@ -82,13 +81,14 @@ public class Patchwork extends JavaPlugin
     @Override
     public void onDisable()
     {
-        Bukkit.getScheduler()
-              .runTaskLater(this, () -> Registration
-                  .getServiceTaskRegistry()
-                  .stopAllServices(), 1L);
+        Registration.getServiceTaskRegistry().stopAllServices();
+        Registration.getServiceTaskRegistry().stopAllTasks();
 
         Registration.getServiceTaskRegistry()
                     .unregisterService(EventBus.class);
+        Registration.getServiceTaskRegistry()
+                    .unregisterService(ServiceRunner.class);
+        Registration.getModuleRegistry().removeModule(this);
 
         FNS4J.PATCHWORK.info("Successfully disabled Patchwork. API is no longer available.");
     }

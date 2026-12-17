@@ -82,7 +82,7 @@ public class OpCommand extends Commander
         }
 
 
-        luckPerms.respondWhenComplete(luckPerms.addGroup(playerUUID, opGroup), sender, () -> {
+        luckPerms.respondWhenComplete(luckPerms.setPseudoOp(playerUUID, true), sender, () -> {
             sender.sendPlainMessage("You have opped " + player.getName() + ".");
             player.sendPlainMessage("You have been opped.");
         });

@@ -31,7 +31,7 @@ import org.bukkit.entity.Player;
 
 public final class BasicTrail extends SimpleTrail
 {
-    protected BasicTrail(final Player player)
+    public BasicTrail(final Player player)
     {
         super(player, TrailType.DEFAULT);
         super.setColor(Color.RED);

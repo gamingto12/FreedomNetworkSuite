@@ -13,10 +13,14 @@ import net.luckperms.api.LuckPermsProvider;
 import net.luckperms.api.model.group.Group;
 import net.luckperms.api.model.user.User;
 import net.luckperms.api.node.types.InheritanceNode;
+import net.luckperms.api.node.types.MetaNode;
 import org.bukkit.command.CommandSender;
 
 public final class LuckPermsLink
 {
+    private static final String PSEUDO_OP_DISABLED_META = "cladis-pseudo-op-disabled";
+    private static final String PSEUDO_OP_DISABLED_VALUE = "true";
+
     private final Cladis plugin;
     private final LuckPerms luckPerms;
 
@@ -80,6 +84,48 @@ public final class LuckPermsLink
     {
         return luckPerms.getUserManager().modifyUser(uuid,
             user -> user.data().remove(InheritanceNode.builder(group).build()));
+    }
+
+    public CompletableFuture<Void> ensurePseudoOp(final UUID uuid)
+    {
+        final Group group = getGroup("fake_op")
+            .orElseThrow(() -> new IllegalStateException("The LuckPerms group 'fake_op' does not exist."));
+
+        return luckPerms.getUserManager().modifyUser(uuid, user -> {
+            if (isPseudoOpDisabled(user))
+                return;
+
+            user.data().add(InheritanceNode.builder(group).build());
+        });
+    }
+
+    public CompletableFuture<Void> setPseudoOp(final UUID uuid, final boolean enabled)
+    {
+        final Group group = getGroup("fake_op")
+            .orElseThrow(() -> new IllegalStateException("The LuckPerms group 'fake_op' does not exist."));
+
+        return luckPerms.getUserManager().modifyUser(uuid, user -> {
+            final MetaNode disabledNode = MetaNode.builder(PSEUDO_OP_DISABLED_META, PSEUDO_OP_DISABLED_VALUE).build();
+            if (enabled)
+            {
+                user.data().remove(disabledNode);
+                user.data().add(InheritanceNode.builder(group).build());
+            }
+            else
+            {
+                user.data().remove(InheritanceNode.builder(group).build());
+                user.data().add(disabledNode);
+            }
+        });
+    }
+
+    private boolean isPseudoOpDisabled(final User user)
+    {
+        return user.data().toCollection().stream()
+            .filter(MetaNode.class::isInstance)
+            .map(MetaNode.class::cast)
+            .anyMatch(node -> PSEUDO_OP_DISABLED_META.equals(node.getMetaKey())
+                && PSEUDO_OP_DISABLED_VALUE.equals(node.getMetaValue()));
     }
 
     public CompletableFuture<Void> changePrimaryGroup(final UUID uuid, final Group group)

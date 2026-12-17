@@ -25,12 +25,13 @@ package fns.fossil.trail;
 
 import fns.patchwork.particle.Trail;
 import fns.patchwork.service.Service;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 public class Trailer extends Service
 {
-    private final List<Trail> activeTrails = new ArrayList<>();
+    private final Map<UUID, Trail> activeTrails = new HashMap<>();
 
     // Cannot be async due to interaction with the world, and API interactions MUST be synchronized.
     public Trailer()
@@ -40,20 +41,28 @@ public class Trailer extends Service
 
     public void addTrail(final Trail trail)
     {
-        this.activeTrails.add(trail);
+        final Trail previous = activeTrails.put(trail.getAssociatedPlayerUUID(), trail);
+        if (previous != null)
+            previous.setActive(false);
+        trail.setActive(true);
     }
 
     public void removeTrail(final Trail trail)
     {
-        this.activeTrails.remove(trail);
+        removeTrail(trail.getAssociatedPlayerUUID());
+    }
+
+    public void removeTrail(final UUID playerId)
+    {
+        final Trail removed = activeTrails.remove(playerId);
+        if (removed != null)
+            removed.setActive(false);
     }
 
     @Override
     public void tick()
     {
-        for (final Trail trail : activeTrails)
-        {
+        for (final Trail trail : activeTrails.values())
             trail.spawnParticle();
-        }
     }
 }

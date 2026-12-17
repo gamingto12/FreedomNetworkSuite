@@ -27,9 +27,11 @@ import fns.patchwork.display.BossBarDisplay;
 import fns.patchwork.economy.EconomicEntity;
 import fns.patchwork.shop.Reaction;
 import fns.patchwork.shop.ReactionType;
+import java.time.Duration;
 import java.util.SplittableRandom;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
 
 /**
  * Represents a single chat reaction that can be performed by a player.
@@ -41,10 +43,12 @@ public final class CopyCatReaction extends Reaction
 
     public CopyCatReaction(final long reward)
     {
-        super(ReactionType.COPYCAT);
+        super(Duration.ofSeconds(10), reward, ReactionType.COPYCAT);
         this.reward = reward;
+        final String prompt = getRandomCharacterString();
+        setReactionMessage(Component.text(prompt));
         this.bossBar = BossBarDisplay.builder()
-                                     .setName(getRandomCharacterString())
+                                     .setName(getReactionMessage())
                                      .setProgress(0.0F)
                                      .setOverlay(BossBar.Overlay.NOTCHED_10)
                                      .build();
@@ -62,13 +66,21 @@ public final class CopyCatReaction extends Reaction
         audience.showBossBar(bossBar);
     }
 
+    public void hide(final Audience audience)
+    {
+        audience.hideBossBar(bossBar);
+    }
+
+    public boolean isComplete()
+    {
+        return bossBar.progress() >= 1.0F;
+    }
+
     @Override
     public void onReact(final EconomicEntity entity)
     {
         entity.getEconomicData()
               .addToBalance(getReward());
-
-        this.cancel();
     }
 
     public String getRandomCharacterString()
@@ -90,11 +102,9 @@ public final class CopyCatReaction extends Reaction
     public void runTimer()
     {
         if (bossBar.progress() >= 1.0F)
-        {
-            this.cancel();
             return;
-        }
 
-        bossBar.progress(bossBar.progress() + 0.1F);
+        bossBar.progress(Math.min(1.0F, bossBar.progress()
+            + 1.0F / (float) getReactionDuration().toSeconds()));
     }
 }

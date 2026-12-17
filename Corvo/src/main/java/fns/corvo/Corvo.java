@@ -23,7 +23,6 @@
 
 package fns.corvo;
 
-import fns.patchwork.base.Patchwork;
 import fns.patchwork.base.Registration;
 import org.bukkit.plugin.java.JavaPlugin;
 
