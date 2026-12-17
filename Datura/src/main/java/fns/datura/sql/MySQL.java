@@ -34,7 +34,8 @@ public class MySQL implements SQL
     public MySQL(final String host, final int port, final String database,
                  final String username, final String password)
     {
-        this.url = "jdbc:mysql://" + host + ":" + port + "/" + database;
+        this.url = "jdbc:mysql://" + host + ":" + port + "/" + database
+            + "?connectTimeout=5000&socketTimeout=10000&tcpKeepAlive=true";
         this.executor = Shortcuts.provideModule(Patchwork.class).getExecutor().getAsync();
         addCredentials(username, password);
     }

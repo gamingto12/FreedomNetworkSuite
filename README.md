@@ -85,8 +85,9 @@ This continuation is maintained solely by [gamingto12](https://github.com/gaming
 
 These are follow-up items based on gaps found while bringing the suite back to life, rather than a repeat of the original project checklist.
 
+- [x] Run Datura schema setup and player-data reads asynchronously; bound MySQL connection and socket waits.
 - [ ] Add automated tests for Datura's database-backed user, punishment, and report flows, including expiry and restart persistence.
-- [ ] Move database-dependent startup and player-data loading off the server thread without exposing partially initialized modules.
+- [ ] Coordinate asynchronous database readiness with dependent modules so they cannot use Datura before it is ready.
 - [ ] Harden report handling against spam across restarts and multiple server instances; add pagination or an archive workflow for staff.
 - [ ] Audit permission defaults and document a safe LuckPerms setup, especially keeping staff-only permissions out of Cladis's pseudo-op group.
 - [ ] Document a clean Paper 26.3 installation and verify module startup, shutdown, and database behavior on a test server.

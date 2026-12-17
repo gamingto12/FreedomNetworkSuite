@@ -64,8 +64,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class Datura extends JavaPlugin
@@ -82,6 +85,7 @@ public class Datura extends JavaPlugin
     private Cager cager;
     private PunishmentManager punishmentManager;
     private ReportManager reportManager;
+    private UserDataListener userDataListener;
 
     @Override
     public void onEnable()
@@ -96,9 +100,7 @@ public class Datura extends JavaPlugin
                             config.getString("database.password"));
             Registration.getConfigRegistry().register("datura.database", config);
             Registration.getSQLRegistry().setSQL(sql);
-            initializeTables();
             punishmentManager = new PunishmentManager(this);
-            punishmentManager.load().join();
             reportManager = new ReportManager(this);
         }
         catch (IOException | RuntimeException exception)
@@ -109,6 +111,8 @@ public class Datura extends JavaPlugin
         }
 
         cager = new Cager(this);
+        userDataListener = new UserDataListener(this);
+        Registration.getModuleRegistry().addModule(this);
 
         Registration.getServiceTaskRegistry()
                     .registerService(SubscriptionProvider.syncService(this, locker));
@@ -121,11 +125,40 @@ public class Datura extends JavaPlugin
               .registerEvents(halter, this);
         Bukkit.getPluginManager()
               .registerEvents(commandSpy, this);
-        Bukkit.getPluginManager()
-              .registerEvents(new UserDataListener(this), this);
-        Bukkit.getPluginManager()
-              .registerEvents(new PunishmentListener(this, punishmentManager), this);
 
+        initializeTables().thenCompose(ignored -> punishmentManager.load())
+            .whenComplete((ignored, failure) -> {
+                if (!isEnabled())
+                    return;
+                Bukkit.getScheduler().runTask(this, () -> {
+                    if (!isEnabled())
+                        return;
+                    if (failure != null)
+                    {
+                        final Throwable cause = failure instanceof CompletionException && failure.getCause() != null
+                            ? failure.getCause()
+                            : failure;
+                        getLogger().log(Level.SEVERE, "Could not initialize Datura's database.", cause);
+                        getServer().getPluginManager().disablePlugin(this);
+                        return;
+                    }
+
+                    Bukkit.getPluginManager().registerEvents(userDataListener, this);
+                    Bukkit.getPluginManager().registerEvents(new PunishmentListener(this, punishmentManager), this);
+                    registerCommands();
+                    for (final Player player : getServer().getOnlinePlayers())
+                    {
+                        punishmentManager.getBan(player.getUniqueId()).ifPresent(ban ->
+                            player.kick(net.kyori.adventure.text.Component.text(ban.message("Banned"))));
+                        userDataListener.loadPlayer(player);
+                    }
+                    getLogger().info("Database initialized; Datura is ready.");
+                });
+            });
+    }
+
+    private void registerCommands()
+    {
         new CommandHandler(this).registerCommands(AdminChatCommand.class,
                                                   BanCommand.class,
                                                   CageCommand.class,
@@ -145,14 +178,12 @@ public class Datura extends JavaPlugin
                                                   TempmuteCommand.class,
                                                   UnbanCommand.class,
                                                   UnmuteCommand.class);
-
-        Registration.getModuleRegistry()
-                    .addModule(this);
     }
 
-    private void initializeTables()
+    private CompletableFuture<Void> initializeTables()
     {
-        getSQL().createTable("users",
+        return CompletableFuture.allOf(
+            getSQL().createTable("users",
                              "uuid VARCHAR(36) NOT NULL PRIMARY KEY",
                              "username VARCHAR(16) NOT NULL",
                              "player_group VARCHAR(64) NULL",
@@ -160,25 +191,22 @@ public class Datura extends JavaPlugin
                              "can_interact BOOLEAN NOT NULL DEFAULT TRUE",
                              "balance BIGINT NOT NULL DEFAULT 0",
                              "transactions_frozen BOOLEAN NOT NULL DEFAULT FALSE",
-                             "custom_ac_format TEXT NOT NULL")
-                .join();
-        getSQL().createTable("bans",
+                             "custom_ac_format TEXT NOT NULL"),
+            getSQL().createTable("bans",
                              "uuid VARCHAR(36) NOT NULL PRIMARY KEY",
                              "name VARCHAR(16)",
                              "issuer VARCHAR(16)",
                              "reason VARCHAR(255)",
                              "issued BIGINT",
-                             "duration BIGINT")
-                .join();
-        getSQL().createTable("mutes",
+                             "duration BIGINT"),
+            getSQL().createTable("mutes",
                              "uuid VARCHAR(36) NOT NULL PRIMARY KEY",
                              "name VARCHAR(16)",
                              "issuer VARCHAR(16)",
                              "reason VARCHAR(255)",
                              "issued BIGINT",
-                             "duration BIGINT")
-                .join();
-        getSQL().createTable("reports",
+                             "duration BIGINT"),
+            getSQL().createTable("reports",
                              "id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY",
                              "reporter_uuid VARCHAR(36) NOT NULL",
                              "reporter_name VARCHAR(16) NOT NULL",
@@ -190,8 +218,7 @@ public class Datura extends JavaPlugin
                              "handled_by VARCHAR(16) NULL",
                              "resolution TEXT NULL",
                              "resolved BIGINT NULL",
-                             "INDEX reports_status_created_idx (status, created)")
-                .join();
+                             "INDEX reports_status_created_idx (status, created)"));
     }
 
     public MySQL getSQL()

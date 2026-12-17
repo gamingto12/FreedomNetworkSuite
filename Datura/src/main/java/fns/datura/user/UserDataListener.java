@@ -6,6 +6,8 @@ import fns.patchwork.user.User;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -24,11 +26,26 @@ public final class UserDataListener implements Listener
     @EventHandler
     public void onPlayerJoin(final PlayerJoinEvent event)
     {
-        final var player = event.getPlayer();
+        loadPlayer(event.getPlayer());
+    }
+
+    public void loadPlayer(final Player player)
+    {
         if (Registration.getUserRegistry().fromPlayer(player) != null)
             return;
-        loginTimes.put(player.getUniqueId(), System.currentTimeMillis());
-        SimpleUserData.fromSQL(plugin.getSQL(), player.getUniqueId().toString());
+        final UUID uuid = player.getUniqueId();
+        loginTimes.putIfAbsent(uuid, System.currentTimeMillis());
+        SimpleUserData.fromSQL(plugin.getSQL(), player).whenComplete((data, failure) -> {
+            if (failure != null)
+            {
+                loginTimes.remove(uuid);
+                plugin.getLogger().log(Level.SEVERE, "Could not load user data for " + player.getName(), failure);
+            }
+            else if (data == null)
+            {
+                loginTimes.remove(uuid);
+            }
+        });
     }
 
     @EventHandler

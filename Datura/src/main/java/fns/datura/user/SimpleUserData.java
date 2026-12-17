@@ -9,14 +9,12 @@ import fns.patchwork.base.Shortcuts;
 import fns.patchwork.display.adminchat.AdminChatFormat;
 import fns.patchwork.permissible.Group;
 import fns.patchwork.sql.SQL;
-import fns.patchwork.sql.SQLResult;
 import fns.patchwork.user.User;
 import fns.patchwork.user.UserData;
 import fns.patchwork.utils.logging.FNS4J;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicLong;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -61,39 +59,39 @@ public class SimpleUserData implements UserData
         Registration.getUserRegistry().registerUserData(user, this);
     }
 
-    public static SimpleUserData fromSQL(final SQL sql, final String uuid)
+    public static CompletableFuture<SimpleUserData> fromSQL(final SQL sql, final Player player)
     {
-        final UUID parsedUUID = UUID.fromString(uuid);
-        final Player player = Bukkit.getPlayer(parsedUUID);
-        if (player == null)
-            throw new IllegalStateException("Cannot load user data for an offline player.");
+        final String uuid = player.getUniqueId().toString();
+        return sql.executeQuery("SELECT * FROM users WHERE uuid = ?", uuid)
+            .thenApplyAsync(result -> {
+                if (!player.isOnline())
+                    return null;
+                if (!result.hasNext())
+                {
+                    final SimpleUserData data = new SimpleUserData(player);
+                    data.save();
+                    return data;
+                }
 
-        final SQLResult result = sql.executeQuery("SELECT * FROM users WHERE uuid = ?", uuid).join();
-        if (!result.hasNext())
-        {
-            final SimpleUserData data = new SimpleUserData(player);
-            data.save();
-            return data;
-        }
+                final String storedGroupName = result.getString("player_group");
+                final Group group = storedGroupName == null
+                    ? null
+                    : Registration.getGroupRegistry().getGroup(storedGroupName);
+                final Object customFormatValue = result.getValue(1, "custom_ac_format");
+                final String customFormat = customFormatValue instanceof String value
+                    ? value
+                    : AdminChatFormat.DEFAULT.serialize();
 
-        final String storedGroupName = result.getString("player_group");
-        final Group group = storedGroupName == null
-            ? null
-            : Registration.getGroupRegistry().getGroup(storedGroupName);
-        final Object customFormatValue = result.getValue(1, "custom_ac_format");
-        final String customFormat = customFormatValue instanceof String value
-            ? value
-            : AdminChatFormat.DEFAULT.serialize();
-
-        return new SimpleUserData(player,
-                                   player.getName(),
-                                   group,
-                                   result.getLong("playtime"),
-                                   result.getBoolean("can_interact"),
-                                   result.getLong("balance"),
-                                   result.getBoolean("transactions_frozen"),
-                                   customFormat,
-                                   storedGroupName);
+                return new SimpleUserData(player,
+                                           player.getName(),
+                                           group,
+                                           result.getLong("playtime"),
+                                           result.getBoolean("can_interact"),
+                                           result.getLong("balance"),
+                                           result.getBoolean("transactions_frozen"),
+                                           customFormat,
+                                           storedGroupName);
+            }, Shortcuts.provideModule(Patchwork.class).getExecutor().getSync());
     }
 
     public synchronized CompletableFuture<Boolean> save()
