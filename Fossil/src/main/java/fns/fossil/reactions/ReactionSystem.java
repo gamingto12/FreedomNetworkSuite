@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
@@ -43,7 +44,7 @@ public final class ReactionSystem implements Listener
         activeReaction = reaction;
         Bukkit.getOnlinePlayers().forEach(reaction::display);
         Bukkit.broadcast(Component.text("Copy the code shown in the boss bar to earn "
-            + reaction.getReward() + " coins."));
+            + reaction.getReward() + " coins.", NamedTextColor.YELLOW));
 
         timerTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
             if (activeReaction != reaction)
@@ -51,14 +52,14 @@ public final class ReactionSystem implements Listener
             if (reaction.isComplete())
             {
                 stopActiveReaction();
-                Bukkit.broadcast(Component.text("The chat reaction has expired."));
+                Bukkit.broadcast(Component.text("The chat reaction has expired.", NamedTextColor.RED));
                 return;
             }
             reaction.runTimer();
             if (reaction.isComplete())
             {
                 stopActiveReaction();
-                Bukkit.broadcast(Component.text("The chat reaction has expired."));
+                Bukkit.broadcast(Component.text("The chat reaction has expired.", NamedTextColor.RED));
             }
         }, 0L, 20L);
     }
@@ -88,7 +89,7 @@ public final class ReactionSystem implements Listener
 
             reaction.onReact(user);
             Bukkit.broadcast(Component.text(event.getPlayer().getName() + " won the chat reaction and earned "
-                + reaction.getReward() + " coins."));
+                + reaction.getReward() + " coins.", NamedTextColor.GREEN));
             stopActiveReaction();
         });
     }

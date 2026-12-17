@@ -290,7 +290,10 @@ public class SQLResult
      */
     public int getInteger(final int rowIndex, final String columnName)
     {
-        return autoCast(rowIndex, columnName, Integer.class);
+        final Object value = getValue(rowIndex, columnName);
+        if (value instanceof Number number)
+            return number.intValue();
+        throw new ClassCastException("Cannot convert " + valueType(value) + " to int.");
     }
 
     /**
@@ -316,7 +319,10 @@ public class SQLResult
      */
     public long getLong(final int rowIndex, final String columnName)
     {
-        return autoCast(rowIndex, columnName, Long.class);
+        final Object value = getValue(rowIndex, columnName);
+        if (value instanceof Number number)
+            return number.longValue();
+        throw new ClassCastException("Cannot convert " + valueType(value) + " to long.");
     }
 
     /**
@@ -342,7 +348,24 @@ public class SQLResult
      */
     public boolean getBoolean(final int rowIndex, final String columnName)
     {
-        return autoCast(rowIndex, columnName, Boolean.class);
+        final Object value = getValue(rowIndex, columnName);
+        if (value instanceof Boolean bool)
+            return bool;
+        if (value instanceof Number number)
+            return number.intValue() != 0;
+        if (value instanceof String string)
+        {
+            if (string.equalsIgnoreCase("true") || string.equals("1"))
+                return true;
+            if (string.equalsIgnoreCase("false") || string.equals("0"))
+                return false;
+        }
+        throw new ClassCastException("Cannot convert " + valueType(value) + " to boolean.");
+    }
+
+    private static String valueType(final Object value)
+    {
+        return value == null ? "null" : value.getClass().getName();
     }
 
     /**

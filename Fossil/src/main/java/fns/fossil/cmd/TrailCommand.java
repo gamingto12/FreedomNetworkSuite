@@ -12,11 +12,15 @@ import fns.patchwork.command.annotation.Completion;
 import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Color;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Locale;
 
 @Info(name = "trail", description = "Choose or disable your particle trail.",
     usage = "/trail <basic|flame|heart|rainbow|strobe|off>")
@@ -34,7 +38,7 @@ public final class TrailCommand extends Commander
     {
         if (!(sender instanceof Player player))
         {
-            sender.sendPlainMessage("Only players can use trails.");
+            sender.sendMessage(Component.text("Only players can use this command", NamedTextColor.RED));
             return;
         }
 
@@ -49,7 +53,7 @@ public final class TrailCommand extends Commander
             case "strobe" -> new StrobeTrail(player, Color.AQUA, Color.FUCHSIA);
             case "off" -> null;
             default -> {
-                sender.sendPlainMessage("Choose basic, flame, heart, rainbow, strobe, or off.");
+                sender.sendMessage(Component.text("Choose basic, flame, heart, rainbow, strobe, or off.", NamedTextColor.GRAY));
                 yield null;
             }
         };
@@ -57,12 +61,12 @@ public final class TrailCommand extends Commander
         if (type.equalsIgnoreCase("off"))
         {
             trailer.removeTrail(player.getUniqueId());
-            sender.sendPlainMessage("Your trail has been disabled.");
+            sender.sendMessage(Component.text("Your trail has been disabled.", NamedTextColor.GRAY));
         }
         else if (trail != null)
         {
             trailer.addTrail(trail);
-            sender.sendPlainMessage("Your " + type.toLowerCase(java.util.Locale.ROOT) + " trail is now active.");
+            sender.sendMessage(Component.text("Your " + type.toLowerCase(Locale.ROOT) + " trail is now active.", NamedTextColor.GREEN));
         }
     }
 }

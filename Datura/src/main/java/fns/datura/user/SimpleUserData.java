@@ -102,19 +102,14 @@ public class SimpleUserData implements UserData
             customACFormat
         };
         pendingSave = pendingSave.handle((ignored, failure) -> true)
-            .thenCompose(ignored -> sql.executeUpdate("""
-            INSERT INTO users
-                (uuid, username, player_group, playtime, can_interact, balance, transactions_frozen, custom_ac_format)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE
-                username = VALUES(username),
-                player_group = VALUES(player_group),
-                playtime = VALUES(playtime),
-                can_interact = VALUES(can_interact),
-                balance = VALUES(balance),
-                transactions_frozen = VALUES(transactions_frozen),
-                custom_ac_format = VALUES(custom_ac_format)
-            """, values).thenApply(updatedRows -> true))
+            .thenCompose(ignored -> sql.executeUpsert(
+                "users",
+                "uuid",
+                new String[] {
+                    "uuid", "username", "player_group", "playtime", "can_interact", "balance",
+                    "transactions_frozen", "custom_ac_format"
+                },
+                values).thenApply(updatedRows -> true))
             .whenComplete((ignored, failure) -> {
                 if (failure != null)
                 {

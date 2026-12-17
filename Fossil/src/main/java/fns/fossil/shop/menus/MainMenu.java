@@ -27,8 +27,10 @@ import fns.patchwork.display.AbstractMenu;
 
 public final class MainMenu extends AbstractMenu
 {
-    protected MainMenu(final int size)
+    private MainMenu(final int size)
     {
         super(size);
     }
+
+    // TODO: Unfinished | Finish implementing shop menu
 }

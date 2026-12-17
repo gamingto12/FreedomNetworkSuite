@@ -9,10 +9,14 @@ import fns.patchwork.command.annotation.Completion;
 import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.Locale;
 
 @Info(name = "jumppad", description = "Enable or disable your wool jump pad.",
     usage = "/jumppad <normal|sides|all|extreme|space_cadet|off> [velocity]")
@@ -36,7 +40,7 @@ public final class JumpPadCommand extends Commander
     {
         if (!(sender instanceof Player player))
         {
-            sender.sendPlainMessage("Only players can use jump pads.");
+            sender.sendMessage(Component.text("Only players can use this command", NamedTextColor.RED));
             return;
         }
 
@@ -49,7 +53,7 @@ public final class JumpPadCommand extends Commander
         }
         if (!Double.isFinite(velocity) || velocity <= 0 || velocity > 10)
         {
-            sender.sendPlainMessage("Velocity must be greater than 0 and no more than 10.");
+            sender.sendMessage(Component.text("Velocity must be greater than 0 and no more than 10.", NamedTextColor.GRAY));
             return;
         }
 
@@ -60,11 +64,11 @@ public final class JumpPadCommand extends Commander
         }
         catch (IllegalArgumentException exception)
         {
-            sender.sendPlainMessage("Choose normal, sides, all, extreme, space_cadet, or off.");
+            sender.sendMessage(Component.text("Choose normal, sides, all, extreme, space_cadet, or off.", NamedTextColor.GRAY));
             return;
         }
 
         fossil.getPadHolder().addPad(player, new BouncyPad(velocity, padType));
-        sender.sendPlainMessage("Your " + type.toLowerCase(java.util.Locale.ROOT) + " jump pad is active.");
+        sender.sendMessage(Component.text("Your " + type.toLowerCase(Locale.ROOT) + " jump pad is active.", NamedTextColor.GREEN));
     }
 }

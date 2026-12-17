@@ -39,6 +39,6 @@ public final class TrailItem extends ShopItem
     @Override
     public void runAction(final @NotNull Player user, final @Nullable Entity target)
     {
-
+        // TODO: Incomplete | Finish adding the trail item to the shop.
     }
 }

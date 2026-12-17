@@ -33,6 +33,9 @@ import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
 import java.util.UUID;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.luckperms.api.model.group.Group;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -71,20 +74,20 @@ public class OpCommand extends Commander
 
         if (opGroup == null)
         {
-            sender.sendPlainMessage("Unable to op player. Please contact an administrator.");
+            sender.sendMessage(Component.text("Unable to op player. Please contact an administrator.", NamedTextColor.RED));
             return;
         }
 
         if (luckPerms.hasGroup(playerUUID, "fake_op"))
         {
-            sender.sendPlainMessage("Player is already op.");
+            sender.sendMessage(Component.text("Player is already op.", NamedTextColor.RED));
             return;
         }
 
 
         luckPerms.respondWhenComplete(luckPerms.setPseudoOp(playerUUID, true), sender, () -> {
-            sender.sendPlainMessage("You have opped " + player.getName() + ".");
-            player.sendPlainMessage("You have been opped.");
+            sender.sendMessage(Component.text("You have opped " + player.getName() + ".", NamedTextColor.GREEN));
+            player.sendMessage(Component.text("You have been opped.", NamedTextColor.YELLOW));
         });
     }
 }

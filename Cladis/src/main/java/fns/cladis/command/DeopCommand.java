@@ -32,6 +32,9 @@ import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
 import java.util.UUID;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.luckperms.api.model.group.Group;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -72,19 +75,19 @@ public class DeopCommand extends Commander
 
         if (opGroup == null)
         {
-            sender.sendPlainMessage("Unable to deop player. Please contact an administrator.");
+            sender.sendMessage(Component.text("Unable to deop player. Please contact an administrator.", NamedTextColor.RED));
             return;
         }
 
         if (!luckPerms.hasGroup(playerUUID, "fake_op"))
         {
-            sender.sendPlainMessage("Player is not op.");
+            sender.sendMessage(Component.text("Player is not op.", NamedTextColor.RED));
             return;
         }
 
         luckPerms.respondWhenComplete(luckPerms.setPseudoOp(playerUUID, false), sender, () -> {
-            sender.sendPlainMessage("Player deopped.");
-            player.sendPlainMessage("You have been deopped!");
+            sender.sendMessage(Component.text("Player deopped.", NamedTextColor.GREEN));
+            player.sendMessage(Component.text("You have been deopped!", NamedTextColor.RED));
         });
     }
 }

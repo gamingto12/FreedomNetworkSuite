@@ -8,6 +8,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import fns.patchwork.utils.logging.FNS4J;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
 import net.luckperms.api.model.group.Group;
@@ -154,7 +156,7 @@ public final class LuckPermsLink
                 if (failure != null)
                 {
                     FNS4J.getLogger("Cladis").error("LuckPerms update failed");
-                    sender.sendPlainMessage("Unable to update permissions. Check the server log.");
+                    sender.sendMessage(Component.text("Unable to update permissions. Check the server log.", NamedTextColor.RED));
                     return;
                 }
 
@@ -164,6 +166,9 @@ public final class LuckPermsLink
 
     public boolean isAdmin(final UUID uuid)
     {
-        return hasGroup(uuid, "admin") || hasGroup(uuid, "senior");
+        return hasGroup(uuid, "admin")
+                || hasGroup(uuid, "senior")
+                || hasGroup(uuid, "dev")
+                || hasGroup(uuid, "exec");
     }
 }

@@ -24,7 +24,6 @@
 package fns.patchwork.sql;
 
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.util.concurrent.CompletableFuture;
 
 public interface SQL
@@ -34,6 +33,11 @@ public interface SQL
     CompletableFuture<SQLResult> executeQuery(final String query, final Object... args);
 
     CompletableFuture<Integer> executeUpdate(final String query, final Object... args);
+
+    CompletableFuture<Long> executeInsert(final String query, final Object... args);
+
+    CompletableFuture<Integer> executeUpsert(final String table, final String conflictColumn,
+                                             final String[] columns, final Object... values);
 
     CompletableFuture<Boolean> execute(final String query, final Object... args);
 

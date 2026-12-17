@@ -12,9 +12,12 @@ repositories {
 dependencies {
     compileOnly project(":Patchwork")
     library 'com.mysql:mysql-connector-j:9.4.0'
+    library 'org.xerial:sqlite-jdbc:3.49.1.0'
 
+    testImplementation project(":Patchwork")
     testImplementation platform('org.junit:junit-bom:5.9.1')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.xerial:sqlite-jdbc:3.49.1.0'
 }
 
 bukkit {

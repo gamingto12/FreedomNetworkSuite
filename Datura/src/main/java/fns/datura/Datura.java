@@ -51,7 +51,9 @@ import fns.datura.punishment.PunishmentListener;
 import fns.datura.punishment.PunishmentManager;
 import fns.datura.report.ReportManager;
 import fns.datura.user.SimpleUserData;
+import fns.datura.sql.SQLite;
 import fns.datura.sql.MySQL;
+import fns.patchwork.sql.SQL;
 import fns.datura.user.UserDataListener;
 import fns.patchwork.base.Registration;
 import fns.patchwork.command.CommandHandler;
@@ -67,13 +69,15 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
+
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class Datura extends JavaPlugin
 {
-    private MySQL sql;
+    private SQL sql;
     private GenericConfig config;
 
     // Punishment
@@ -93,11 +97,25 @@ public class Datura extends JavaPlugin
         try
         {
             config = new GenericConfig(ConfigType.TOML, this, "database.toml");
-            sql = new MySQL(config.getString("database.host"),
-                            config.getInt("database.port"),
-                            config.getString("database.name"),
-                            config.getString("database.username"),
-                            config.getString("database.password"));
+            final var configuredBackend = config.get("database.backend", String.class);
+            if (configuredBackend.isEmpty() && config.get("database.host", String.class).isPresent())
+            {
+                getLogger().warning("No database.backend is configured; defaulting to SQLite. Existing MySQL data "
+                    + "will not be migrated. Set database.backend = \"mysql\" to keep using MySQL.");
+            }
+            final String backend = configuredBackend.orElse("sqlite");
+            getLogger().info("Using " + backend + " database backend.");
+            sql = switch (backend.toLowerCase(java.util.Locale.ROOT))
+            {
+                case "sqlite" -> new SQLite(getDataFolder().toPath()
+                    .resolve(config.getOrDefault("database.file", String.class, "datura.db")));
+                case "mysql" -> new MySQL(config.getString("database.host"),
+                                          config.getInt("database.port"),
+                                          config.getString("database.name"),
+                                          config.getString("database.username"),
+                                          config.getString("database.password"));
+                default -> throw new IllegalArgumentException("Unsupported database backend: " + backend);
+            };
             Registration.getConfigRegistry().register("datura.database", config);
             Registration.getSQLRegistry().setSQL(sql);
             punishmentManager = new PunishmentManager(this);
@@ -113,6 +131,7 @@ public class Datura extends JavaPlugin
         cager = new Cager(this);
         userDataListener = new UserDataListener(this);
         Registration.getModuleRegistry().addModule(this);
+        registerCommands();
 
         Registration.getServiceTaskRegistry()
                     .registerService(SubscriptionProvider.syncService(this, locker));
@@ -145,11 +164,10 @@ public class Datura extends JavaPlugin
 
                     Bukkit.getPluginManager().registerEvents(userDataListener, this);
                     Bukkit.getPluginManager().registerEvents(new PunishmentListener(this, punishmentManager), this);
-                    registerCommands();
                     for (final Player player : getServer().getOnlinePlayers())
                     {
                         punishmentManager.getBan(player.getUniqueId()).ifPresent(ban ->
-                            player.kick(net.kyori.adventure.text.Component.text(ban.message("Banned"))));
+                            player.kick(Component.text(ban.message("Banned"))));
                         userDataListener.loadPlayer(player);
                     }
                     getLogger().info("Database initialized; Datura is ready.");
@@ -217,11 +235,10 @@ public class Datura extends JavaPlugin
                              "status VARCHAR(16) NOT NULL DEFAULT 'OPEN'",
                              "handled_by VARCHAR(16) NULL",
                              "resolution TEXT NULL",
-                             "resolved BIGINT NULL",
-                             "INDEX reports_status_created_idx (status, created)"));
+                             "resolved BIGINT NULL"));
     }
 
-    public MySQL getSQL()
+    public SQL getSQL()
     {
         return sql;
     }

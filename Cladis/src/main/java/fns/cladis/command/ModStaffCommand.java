@@ -36,6 +36,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.luckperms.api.model.group.Group;
 import net.luckperms.api.model.user.User;
 import org.bukkit.command.CommandSender;
@@ -61,7 +64,7 @@ import org.jetbrains.annotations.NotNull;
 public class ModStaffCommand extends Commander
 {
 
-    public static final String USER_NOT_FOUND = "That user does not exist!";
+    public static final Component USER_NOT_FOUND = Component.text("That user does not exist!", NamedTextColor.RED);
 
     /**
      * Initializes this command object. The provided {@link JavaPlugin} should be the plugin which contains the
@@ -90,7 +93,7 @@ public class ModStaffCommand extends Commander
                                                                       .orElse(player.getName()))
                                               .toList();
 
-        sender.sendPlainMessage(staff.isEmpty() ? "No staff are online." : String.join(", ", staff));
+        sender.sendMessage(Component.text(staff.isEmpty() ? "No staff are online." : String.join(", ", staff), NamedTextColor.GOLD));
     }
 
     @Subcommand(permission = "cladis.modstaff.info", args = {String.class, Player.class},
@@ -106,13 +109,13 @@ public class ModStaffCommand extends Commander
 
         if (user.isEmpty() || primaryGroup.isEmpty())
         {
-            sender.sendPlainMessage(USER_NOT_FOUND);
+            sender.sendMessage(USER_NOT_FOUND);
             return;
         }
 
-        sender.sendPlainMessage("Player: " + player.getName()
+        sender.sendMessage(Component.text("Player: " + player.getName()
             + "\nUUID: " + user.get().getUniqueId()
-            + "\nRank: " + primaryGroup.get().getName());
+            + "\nRank: " + primaryGroup.get().getName(), NamedTextColor.GRAY));
     }
 
     @Subcommand(permission = "cladis.modstaff.modify", args = {String.class, Player.class, String.class},
@@ -121,7 +124,7 @@ public class ModStaffCommand extends Commander
     {
         if (!arg.equalsIgnoreCase("add") && !arg.equalsIgnoreCase("remove"))
         {
-            sender.sendPlainMessage("Invalid argument!");
+            sender.sendMessage(Component.text("Invalid argument!", NamedTextColor.RED));
             return;
         }
 
@@ -129,7 +132,7 @@ public class ModStaffCommand extends Commander
         final Group targetGroup = luckPerms.getGroup(group).orElse(null);
         if (targetGroup == null)
         {
-            sender.sendPlainMessage("That group does not exist!");
+            sender.sendMessage(Component.text("That group does not exist!", NamedTextColor.RED));
             return;
         }
 
@@ -143,8 +146,8 @@ public class ModStaffCommand extends Commander
             : luckPerms.removeGroup(playerUUID, targetGroup);
 
         luckPerms.respondWhenComplete(update, sender, () ->
-            sender.sendPlainMessage((adding ? "Added " : "Removed ") + target.getName() + " " + (adding ? "to " : "from ")
-                + targetGroup.getName()));
+            sender.sendMessage(Component.text((adding ? "Added " : "Removed ") + target.getName() + " " + (adding ? "to " : "from ")
+                + targetGroup.getName(), NamedTextColor.GREEN)));
     }
 
     @Subcommand(permission = "cladis.modstaff.track", args = {String.class, Player.class},
@@ -159,7 +162,7 @@ public class ModStaffCommand extends Commander
         final Group primary = luckPerms.getPrimaryGroup(playerUUID).orElse(null);
         if (primary == null)
         {
-            sender.sendPlainMessage(USER_NOT_FOUND);
+            sender.sendMessage(USER_NOT_FOUND);
             return;
         }
 
@@ -170,16 +173,16 @@ public class ModStaffCommand extends Commander
             .orElse(-1);
         if (currentIndex < 0)
         {
-            sender.sendPlainMessage("The player's rank has no configured LuckPerms weight.");
+            sender.sendMessage(Component.text("The player's rank has no configured LuckPerms weight.", NamedTextColor.RED));
             return;
         }
 
         final int nextIndex = currentIndex + (arg.equalsIgnoreCase("promote") ? 1 : -1);
         if (nextIndex < 0 || nextIndex >= rankedGroups.size())
         {
-            sender.sendPlainMessage(arg.equalsIgnoreCase("promote")
+            sender.sendMessage(Component.text((arg.equalsIgnoreCase("promote")
                 ? "That user is already at the highest rank!"
-                : "That user is already at the lowest rank!");
+                : "That user is already at the lowest rank!"), NamedTextColor.RED));
             return;
         }
 
@@ -188,8 +191,8 @@ public class ModStaffCommand extends Commander
             return;
 
         luckPerms.respondWhenComplete(luckPerms.changePrimaryGroup(playerUUID, nextGroup), sender, () ->
-            sender.sendPlainMessage((arg.equalsIgnoreCase("promote") ? "Promoted " : "Demoted ")
-                + target.getName() + " to " + nextGroup.getName()));
+            sender.sendMessage(Component.text(((arg.equalsIgnoreCase("promote") ? "Promoted " : "Demoted ")
+                + target.getName() + " to " + nextGroup.getName()), NamedTextColor.GREEN)));
     }
 
     private boolean canModifyTo(final CommandSender sender, final Group targetGroup, final LuckPermsLink luckPerms)
@@ -200,7 +203,7 @@ public class ModStaffCommand extends Commander
         final Optional<Group> staffGroup = luckPerms.getPrimaryGroup(staffMember.getUniqueId());
         if (staffGroup.isEmpty())
         {
-            sender.sendPlainMessage("Unable to determine your LuckPerms rank.");
+            sender.sendMessage(Component.text("Unable to determine your LuckPerms rank.", NamedTextColor.GRAY));
             return false;
         }
 
@@ -208,13 +211,13 @@ public class ModStaffCommand extends Commander
         final var targetWeight = luckPerms.getRankWeight(targetGroup);
         if (staffWeight.isEmpty() || targetWeight.isEmpty())
         {
-            sender.sendPlainMessage("Configure a LuckPerms weight for every rank except the default group.");
+            sender.sendMessage(Component.text("Configure a LuckPerms weight for every rank except the default group.", NamedTextColor.RED));
             return false;
         }
 
         if (staffWeight.getAsInt() <= targetWeight.getAsInt())
         {
-            sender.sendPlainMessage("You cannot modify a player to a rank equal to or higher than yourself!");
+            sender.sendMessage(Component.text("You cannot modify a player to a rank equal to or higher than yourself!", NamedTextColor.RED));
             return false;
         }
 

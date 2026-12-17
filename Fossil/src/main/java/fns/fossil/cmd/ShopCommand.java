@@ -1,5 +1,6 @@
 package fns.fossil.cmd;
 
+import fns.fossil.Fossil;
 import fns.fossil.shop.Shoppe;
 import fns.patchwork.base.Shortcuts;
 import fns.patchwork.command.Commander;
@@ -8,6 +9,8 @@ import fns.patchwork.command.annotation.Completion;
 import fns.patchwork.command.annotation.Info;
 import fns.patchwork.command.annotation.Permissive;
 import fns.patchwork.command.annotation.Subcommand;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -31,18 +34,18 @@ public final class ShopCommand extends Commander
     {
         if (!(sender instanceof Player player))
         {
-            sender.sendPlainMessage("Only players can use the shop.");
+            sender.sendMessage(Component.text("Only players can use the shop.", NamedTextColor.RED));
             return;
         }
 
-        final Shoppe shop = Shortcuts.provideModule(fns.fossil.Fossil.class).getShop();
-        sender.sendPlainMessage(shop.buyTrail(player, item));
+        final Shoppe shop = Shortcuts.provideModule(Fossil.class).getShop();
+        sender.sendMessage(shop.buyTrail(player, item));
     }
 
     @Base
     public void showShop(final CommandSender sender)
     {
-        sender.sendPlainMessage("Trails cost " + Shoppe.TRAIL_PRICE
-            + " coins. Use /shop buy <basic|flame|heart|rainbow|strobe>.");
+        sender.sendMessage(Component.text("Trails cost " + Shoppe.TRAIL_PRICE
+            + " coins. Use /shop buy <basic|flame|heart|rainbow|strobe>.", NamedTextColor.GREEN));
     }
 }

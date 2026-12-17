@@ -92,3 +92,4 @@ These are follow-up items based on gaps found while bringing the suite back to l
 - [ ] Audit permission defaults and document a safe LuckPerms setup, especially keeping staff-only permissions out of Cladis's pseudo-op group.
 - [ ] Document a clean Paper 26.3 installation and verify module startup, shutdown, and database behavior on a test server.
 
+Datura now defaults to SQLite and stores its database at `plugins/Datura/datura.db`; no separate database service is required. Existing `database.toml` files without a `backend` setting also default to SQLite. To continue using MySQL, set `database.backend = "mysql"` and configure the MySQL connection fields. Switching backends does not migrate existing data.
