@@ -31,7 +31,7 @@ public class Cladis extends JavaPlugin
         }
 
         new CommandHandler(this).registerCommands(DeopCommand.class, ModStaffCommand.class, OpCommand.class);
-        final PseudoOpListener pseudoOpListener = new PseudoOpListener(this, this.luckPermsLink);
+        final PseudoOpListener pseudoOpListener = new PseudoOpListener(this.luckPermsLink);
         this.getServer().getPluginManager().registerEvents(pseudoOpListener, this);
         for (final Player player : this.getServer().getOnlinePlayers())
             pseudoOpListener.ensurePseudoOp(player.getUniqueId());
