@@ -91,5 +91,10 @@ These are follow-up items based on gaps found while bringing the suite back to l
 - [ ] Harden report handling against spam across restarts and multiple server instances; add pagination or an archive workflow for staff.
 - [ ] Audit permission defaults and document a safe LuckPerms setup, especially keeping staff-only permissions out of Cladis's pseudo-op group.
 - [ ] Document a clean Paper 26.3 installation and verify module startup, shutdown, and database behavior on a test server.
+- [ ] Velocity proxy server support. See **Network data architecture** for more information.
 
 Datura now defaults to SQLite and stores its database at `plugins/Datura/datura.db`; no separate database service is required. Existing `database.toml` files without a `backend` setting also default to SQLite. To continue using MySQL, set `database.backend = "mysql"` and configure the MySQL connection fields. Switching backends does not migrate existing data.
+
+## Network data architecture
+
+The `NetworkDataAPI` module defines platform-neutral player-data and punishment-store contracts. Datura currently provides JDBC-backed implementations and remains authoritative in standalone mode. This API is the foundation for **Nexus**, the planned optional Velocity module: in network mode Nexus is intended to become authoritative, with Datura delegating data operations rather than maintaining competing local state. Nexus and proxy transport are not implemented yet; installing the API does not enable network mode.

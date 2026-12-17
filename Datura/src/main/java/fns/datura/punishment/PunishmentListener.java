@@ -24,7 +24,7 @@ public final class PunishmentListener implements Listener
     {
         punishments.getBan(event.getPlayerProfile().getId())
             .ifPresent(ban -> event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_BANNED,
-                                             Component.text(ban.message("Banned"))));
+                                             Component.text(ban.message())));
     }
 
     @EventHandler
@@ -34,7 +34,7 @@ public final class PunishmentListener implements Listener
             event.setCancelled(true);
             final var player = event.getPlayer();
             Bukkit.getScheduler().runTask(plugin, () ->
-                player.sendMessage(Component.text(mute.message("Muted"))));
+                player.sendMessage(Component.text(mute.message())));
         });
     }
 }

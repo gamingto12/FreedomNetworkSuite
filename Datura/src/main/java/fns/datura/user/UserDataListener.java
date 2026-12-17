@@ -35,7 +35,7 @@ public final class UserDataListener implements Listener
             return;
         final UUID uuid = player.getUniqueId();
         loginTimes.putIfAbsent(uuid, System.currentTimeMillis());
-        SimpleUserData.fromSQL(plugin.getSQL(), player).whenComplete((data, failure) -> {
+        SimpleUserData.load(plugin.getPlayerDataStore(), player).whenComplete((data, failure) -> {
             if (failure != null)
             {
                 loginTimes.remove(uuid);

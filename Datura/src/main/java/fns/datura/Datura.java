@@ -46,11 +46,14 @@ import fns.datura.features.CommandSpy;
 import fns.datura.features.Fuckoff;
 import fns.datura.punishment.Cager;
 import fns.datura.punishment.Halter;
+import fns.datura.punishment.JdbcPunishmentStore;
 import fns.datura.punishment.Locker;
 import fns.datura.punishment.PunishmentListener;
 import fns.datura.punishment.PunishmentManager;
 import fns.datura.report.ReportManager;
 import fns.datura.user.SimpleUserData;
+import fns.datura.user.JdbcPlayerDataStore;
+import fns.networkdata.api.PlayerDataStore;
 import fns.datura.sql.SQLite;
 import fns.datura.sql.MySQL;
 import fns.patchwork.sql.SQL;
@@ -78,6 +81,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public class Datura extends JavaPlugin
 {
     private SQL sql;
+    private PlayerDataStore playerDataStore;
     private GenericConfig config;
 
     // Punishment
@@ -118,7 +122,8 @@ public class Datura extends JavaPlugin
             };
             Registration.getConfigRegistry().register("datura.database", config);
             Registration.getSQLRegistry().setSQL(sql);
-            punishmentManager = new PunishmentManager(this);
+            playerDataStore = new JdbcPlayerDataStore(sql);
+            punishmentManager = new PunishmentManager(this, new JdbcPunishmentStore(sql));
             reportManager = new ReportManager(this);
         }
         catch (IOException | RuntimeException exception)
@@ -167,7 +172,7 @@ public class Datura extends JavaPlugin
                     for (final Player player : getServer().getOnlinePlayers())
                     {
                         punishmentManager.getBan(player.getUniqueId()).ifPresent(ban ->
-                            player.kick(Component.text(ban.message("Banned"))));
+                            player.kick(Component.text(ban.message())));
                         userDataListener.loadPlayer(player);
                     }
                     getLogger().info("Database initialized; Datura is ready.");
@@ -241,6 +246,11 @@ public class Datura extends JavaPlugin
     public SQL getSQL()
     {
         return sql;
+    }
+
+    public PlayerDataStore getPlayerDataStore()
+    {
+        return playerDataStore;
     }
 
     @Override

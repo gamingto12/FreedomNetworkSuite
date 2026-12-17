@@ -1,5 +1,6 @@
 rootProject.name = 'FreedomNetworkSuite'
 include 'Patchwork'
+include 'NetworkDataAPI'
 include 'Datura'
 include 'Fossil'
 include 'Corvo'

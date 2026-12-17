@@ -3,12 +3,13 @@ package fns.datura.user;
 import fns.datura.Datura;
 import fns.datura.event.UserDataUpdateEvent;
 import fns.datura.perms.FreedomUser;
+import fns.networkdata.api.PlayerDataStore;
+import fns.networkdata.api.PlayerProfile;
 import fns.patchwork.base.Patchwork;
 import fns.patchwork.base.Registration;
 import fns.patchwork.base.Shortcuts;
 import fns.patchwork.display.adminchat.AdminChatFormat;
 import fns.patchwork.permissible.Group;
-import fns.patchwork.sql.SQL;
 import fns.patchwork.user.User;
 import fns.patchwork.user.UserData;
 import fns.patchwork.utils.logging.FNS4J;
@@ -59,57 +60,44 @@ public class SimpleUserData implements UserData
         Registration.getUserRegistry().registerUserData(user, this);
     }
 
-    public static CompletableFuture<SimpleUserData> fromSQL(final SQL sql, final Player player)
+    public static CompletableFuture<SimpleUserData> load(final PlayerDataStore store, final Player player)
     {
-        final String uuid = player.getUniqueId().toString();
-        return sql.executeQuery("SELECT * FROM users WHERE uuid = ?", uuid)
-            .thenApplyAsync(result -> {
+        return store.load(player.getUniqueId())
+            .thenApplyAsync(profile -> {
                 if (!player.isOnline())
                     return null;
-                if (!result.hasNext())
+                if (profile.isEmpty())
                 {
                     final SimpleUserData data = new SimpleUserData(player);
                     data.save();
                     return data;
                 }
 
-                final String storedGroupName = result.getString("player_group");
+                final PlayerProfile stored = profile.get();
+                final String storedGroupName = stored.primaryGroup();
                 final Group group = storedGroupName == null
                     ? null
                     : Registration.getGroupRegistry().getGroup(storedGroupName);
-                final Object customFormatValue = result.getValue(1, "custom_ac_format");
-                final String customFormat = customFormatValue instanceof String value
-                    ? value
-                    : AdminChatFormat.DEFAULT.serialize();
 
                 return new SimpleUserData(player,
                                            player.getName(),
                                            group,
-                                           result.getLong("playtime"),
-                                           result.getBoolean("can_interact"),
-                                           result.getLong("balance"),
-                                           result.getBoolean("transactions_frozen"),
-                                           customFormat,
+                                           stored.playtimeSeconds(),
+                                           stored.canInteract(),
+                                           stored.balance(),
+                                           stored.transactionsFrozen(),
+                                           stored.adminChatFormat(),
                                            storedGroupName);
             }, Shortcuts.provideModule(Patchwork.class).getExecutor().getSync());
     }
 
     public synchronized CompletableFuture<Boolean> save()
     {
-        final SQL sql = Shortcuts.provideModule(Datura.class).getSQL();
-        final Object[] values = {
-            uuid.toString(), username, groupName, playtime, canInteract, balance.get(), transactionsFrozen,
-            customACFormat
-        };
+        final PlayerDataStore store = Shortcuts.provideModule(Datura.class).getPlayerDataStore();
+        final PlayerProfile profile = new PlayerProfile(
+            uuid, username, groupName, playtime, canInteract, balance.get(), transactionsFrozen, customACFormat);
         pendingSave = pendingSave.handle((ignored, failure) -> true)
-            .thenCompose(ignored -> sql.executeUpsert(
-                "users",
-                "uuid",
-                new String[] {
-                    "uuid", "username", "player_group", "playtime", "can_interact", "balance",
-                    "transactions_frozen", "custom_ac_format"
-                },
-                values).thenApply(updatedRows -> true))
+            .thenCompose(ignored -> store.save(profile).thenApply(updatedRows -> true))
             .whenComplete((ignored, failure) -> {
                 if (failure != null)
                 {

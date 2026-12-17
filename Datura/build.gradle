@@ -10,6 +10,7 @@ repositories {
 }
 
 dependencies {
+    api project(":NetworkDataAPI")
     compileOnly project(":Patchwork")
     library 'com.mysql:mysql-connector-j:9.4.0'
     library 'org.xerial:sqlite-jdbc:3.49.1.0'
@@ -24,6 +25,10 @@ bukkit {
     main = "fns.datura.Datura"
     description = "Freedom Network Suite Data Management Module"
     depend = ["Patchwork"]
+}
+
+jar {
+    from project(":NetworkDataAPI").sourceSets.main.output
 }
 
 var weight = 2

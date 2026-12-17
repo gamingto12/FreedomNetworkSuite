@@ -12,7 +12,9 @@ def weight = -1
 subprojects {
     apply plugin: 'java'
     apply plugin: 'java-library'
-    apply plugin: 'net.minecrell.plugin-yml.bukkit'
+    if (name != 'NetworkDataAPI') {
+        apply plugin: 'net.minecrell.plugin-yml.bukkit'
+    }
 
     java {
         sourceCompatibility = JavaVersion.VERSION_25
@@ -38,24 +40,28 @@ subprojects {
         }
     }
 
-    bukkit {
-        apiVersion = "26.3"
-        authors = ["allinkdev",
-                   "Paldiu",
-                   "evallll",
-                   "FlorianMichael/EnZaXD",
-                   "VideoGameSmash12",
-                   "gamingto12"]
+    if (name != 'NetworkDataAPI') {
+        bukkit {
+            apiVersion = "26.3"
+            authors = ["allinkdev",
+                       "Paldiu",
+                       "evallll",
+                       "FlorianMichael/EnZaXD",
+                       "VideoGameSmash12",
+                       "gamingto12"]
+        }
     }
 
     dependencies {
-        compileOnly 'io.papermc.paper:paper-api:26.3.build.+'
-        compileOnly 'org.javassist:javassist:3.29.1-GA'
-        compileOnly 'org.apache.commons:commons-lang3:3.12.0'
-        compileOnly 'org.apache.commons:commons-collections4:4.2'
-        compileOnly 'com.google.guava:guava:31.1-jre'
-        compileOnly 'com.google.code.gson:gson:2.8.8'
-        compileOnly 'org.slf4j:slf4j-api:1.7.36'
+        if (name != 'NetworkDataAPI') {
+            compileOnly 'io.papermc.paper:paper-api:26.3.build.+'
+            compileOnly 'org.javassist:javassist:3.29.1-GA'
+            compileOnly 'org.apache.commons:commons-lang3:3.12.0'
+            compileOnly 'org.apache.commons:commons-collections4:4.2'
+            compileOnly 'com.google.guava:guava:31.1-jre'
+            compileOnly 'com.google.code.gson:gson:2.8.8'
+            compileOnly 'org.slf4j:slf4j-api:1.7.36'
+        }
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     }
 
