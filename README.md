@@ -81,46 +81,13 @@ This continuation is maintained solely by [gamingto12](https://github.com/gaming
 <br />
 [<img src="https://img.shields.io/static/v1?label=Developer&message=Eva&color=blueviolet&style=for-the-badge&logo=intellijidea">](https://github.com/evallll)
 
-# To Do List
+# Continuation Roadmap
 
-Patchwork (API):
+These are follow-up items based on gaps found while bringing the suite back to life, rather than a repeat of the original project checklist.
 
-- [x] Logging System
-- [x] SQL API
-- [x] Economy API
-- [x] Command API
-- [x] Particle API
-- [x] User API
-- [x] Service API
-- [x] Task API
-- [x] Permissions API
-- [x] Configuration API *Done...? Check with @allinkdev*
-- [x] Event API
-
-Datura (Data Manager):
-
-- [x] Permission Handling
-- [x] Permission Registration & Assignment
-- [x] SQL Data Handling
-- [x] Configuration Implementations
-- [x] User Data Implementations
-- [x] Punishment Systems (e.x. Locker, Halter, Cager)
-
-Fossil (Entertainment):
-
-- [x] Economy Implementation
-- [x] Particle Implementation / Trails
-- [x] Command Implementations
-- [x] Implement a shop for the economy
-- [x] Chat reaction / game system
-- [x] Jumppads
-
-Corvo (Scheduling and Listening Service):
-
-- [x] Service Implementation (provided by Patchwork)
-- [x] Service Handling (provided by Patchwork)
-- [x] Task Implementation (provided by Patchwork)
-- [x] Task Management (provided by Patchwork)
-- [x] Event (Project) Implementations (Patchwork EventBus)
-- [x] Listener (Bukkit) Implementations (feature-specific, registered by their owning plugins)
+- [ ] Add automated tests for Datura's database-backed user, punishment, and report flows, including expiry and restart persistence.
+- [ ] Move database-dependent startup and player-data loading off the server thread without exposing partially initialized modules.
+- [ ] Harden report handling against spam across restarts and multiple server instances; add pagination or an archive workflow for staff.
+- [ ] Audit permission defaults and document a safe LuckPerms setup, especially keeping staff-only permissions out of Cladis's pseudo-op group.
+- [ ] Document a clean Paper 26.3 installation and verify module startup, shutdown, and database behavior on a test server.
 
