@@ -1,0 +1,29 @@
+plugins {
+    id 'com.gradleup.shadow' version '9.0.0'
+}
+
+group = 'fns.nexus'
+version = '1.0.0'
+
+dependencies {
+    implementation project(':NetworkDataAPI')
+    compileOnly 'com.velocitypowered:velocity-api:4.4.1-SNAPSHOT'
+    annotationProcessor 'com.velocitypowered:velocity-api:4.4.1-SNAPSHOT'
+    implementation 'com.zaxxer:HikariCP:6.3.0'
+    implementation 'com.mysql:mysql-connector-j:9.4.0'
+
+    testImplementation platform('org.junit:junit-bom:5.9.1')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+shadowJar {
+    archiveClassifier = ''
+}
+
+tasks.named('build') {
+    dependsOn tasks.named('shadowJar')
+}
+
+test {
+    useJUnitPlatform()
+}

@@ -12,7 +12,7 @@ def weight = -1
 subprojects {
     apply plugin: 'java'
     apply plugin: 'java-library'
-    if (name != 'NetworkDataAPI') {
+    if (!(name in ['NetworkDataAPI', 'Nexus'])) {
         apply plugin: 'net.minecrell.plugin-yml.bukkit'
     }
 
@@ -40,7 +40,7 @@ subprojects {
         }
     }
 
-    if (name != 'NetworkDataAPI') {
+    if (!(name in ['NetworkDataAPI', 'Nexus'])) {
         bukkit {
             apiVersion = "26.3"
             authors = ["allinkdev",
@@ -53,7 +53,7 @@ subprojects {
     }
 
     dependencies {
-        if (name != 'NetworkDataAPI') {
+        if (!(name in ['NetworkDataAPI', 'Nexus'])) {
             compileOnly 'io.papermc.paper:paper-api:26.3.build.+'
             compileOnly 'org.javassist:javassist:3.29.1-GA'
             compileOnly 'org.apache.commons:commons-lang3:3.12.0'
