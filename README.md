@@ -67,7 +67,9 @@ This plugin suite also uses the following libraries:
 
 # Maintainer
 
-This continuation is maintained solely by [gamingto12](https://github.com/gamingto12). The contributors below are credited for their work on the original project; they are not maintainers of this continuation.
+[<img src="https://img.shields.io/static/v1?label=Maintainer&message=gamingto12&color=blueviolet&style=for-the-badge&logo=intellijidea">](https://github.com/gamingto12)
+<br />
+Since the original Developers are not actively working on this project anymore due to the spike in popularity in Plex and TotalFreedomMod as well as other things happening within the FreeOP scene in 2023, I am the sole maintainer of this project as I am the only person working on FNS since I started this continuation. The original Developers are more than welcome to contribute again if they wish. 
 
 # Original Project Contributors
 
